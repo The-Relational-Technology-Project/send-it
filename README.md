@@ -38,7 +38,20 @@ Design choices borrowed from the [Relational Tech commons](https://studio.relati
 
 ## Status
 
-First build: the core loop on sample data. Backing, floating a project, and the steward's yes all work, saved in the browser only (`localStorage`). No money moves. Next steps, in rough order: a shared backend so counts are real, steward sign-in, a note to backers when a project sends, live events from the [Outer Sunset commons](https://knowy.org).
+In production. The board lives in a small Supabase project; the site is static files on Vercel plus one serverless function for the public feed.
+
+- **Neighbors** float projects, count themselves in, and take their name off again. No accounts: the browser keeps a private token for each.
+- **Whoever floats a project** sees who is in and how to reach them, on their own project page, from the device they floated it on.
+- **Stewards** sign in with a code sent to their email (they must be in the `stewards` table). They approve projects after a quick chat, mark sent ones live, and set icons.
+- **No money moves.** Pledges are promises between neighbors.
+
+Not built yet: emails when a project is floated or sends, a way for a floater to open their project from a second device, and more languages.
+
+## How the data is kept
+
+`supabase/schema.sql` is the whole database, and it is safe to run again. Every table has row level security on and no policies, so nothing can be read or written directly. The site calls a handful of functions that decide what each caller may see: `board`, `float_project`, `back_project`, `unback`, `mine`, and for stewards `steward_desk` and `steward_set`. How to reach someone never leaves the database except to the floater of that project and the stewards.
+
+`config.js` holds the project URL and its public key. To run your own: create a Supabase project, run the schema, add yourself to `stewards`, create your user in Auth, and put your URL and public key in `config.js`.
 
 ## Run it
 
@@ -48,10 +61,10 @@ No build step. Serve the folder:
 python3 -m http.server 4173
 ```
 
-- `data.js` seed projects
-- `app.js` everything else (the `store` object is the seam for a backend)
+- `data.js` the first five projects, used only as a fallback copy
+- `app.js` everything else
 - `styles.css` tokens at the top, retheme by editing values
 
 ## Remix it for your neighborhood
 
-Change the seeds in `data.js`, the steward line in `index.html`, and the tokens in `styles.css`. Built from the [Relational Tech commons](https://studio.relationaltechproject.org/library). MIT.
+Change the projects in your database, the steward line in `index.html`, and the tokens in `styles.css`. Built from the [Relational Tech commons](https://studio.relationaltechproject.org/library). MIT.

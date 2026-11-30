@@ -304,3 +304,5 @@ dialog::backdrop { background: rgba(27, 43, 60, .5); }
 .check input { width: 24px; height: 24px; margin: 1px 0 0; accent-color: var(--ink); flex: none; }
 .check small { display: block; }
 @media (max-width: 639px) { .mini.plain a { grid-template-columns: 1fr; } .mini.plain em { grid-column: 1; } .gift .row .btn { flex: 1; } }
+
+select { font: 400 17px/1.4 var(--body); color: inherit; background: #fff; border: 1.5px solid var(--hair); border-radius: 14px; padding: 12px 14px; min-height: 50px; width: 100%; }

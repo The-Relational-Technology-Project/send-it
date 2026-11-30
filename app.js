@@ -1,23 +1,55 @@
-/* SEND IT! No build step, no backend yet. State lives in localStorage.
-   The seam for a real backend is the `store` object below: load() and save(). */
+/* SEND IT! No build step. The board lives in Supabase (see supabase/schema.sql); this file only
+   talks to the functions there. The browser keeps the private keys a neighbor is handed:
+   the token for each project they are in on, and the key for each project they floated. */
 (function () {
   'use strict';
 
-  var KEY = 'sendit.v1';
+  var KEY = 'sendit.v2';
+  var SB = window.SENDIT;
   var app = document.getElementById('app');
   var dlg = document.getElementById('dlg');
   var roleBtn = document.getElementById('role');
 
-  var store = {
-    load: function () {
-      try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
-    },
-    save: function (s) {
-      try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* private mode: keep going in memory */ }
-    },
-  };
-  var state = Object.assign({ mine: [], backed: {}, live: {}, me: {}, role: 'neighbor' }, store.load());
-  function commit() { store.save(state); }
+  var state = { backed: {}, keys: [], briefs: {}, me: {}, session: null };
+  try { Object.assign(state, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* start fresh */ }
+  function commit() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private mode: keep going in memory */ } }
+
+  // ---- The server ----
+  function token() { return state.session ? state.session.access_token : SB.key; }
+  function call(fn, args) {
+    return fetch(SB.url + '/rest/v1/rpc/' + fn, {
+      method: 'POST', headers: { apikey: SB.key, Authorization: 'Bearer ' + token(), 'content-type': 'application/json' },
+      body: JSON.stringify(args || {}),
+    }).then(function (r) {
+      return r.json().then(function (d) {
+        if (!r.ok) throw new Error((d && d.message) || 'Something went wrong. Try again.');
+        return d;
+      });
+    });
+  }
+  function auth(path, body) {
+    return fetch(SB.url + '/auth/v1/' + path, { method: 'POST', headers: { apikey: SB.key, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.msg || d.error_description || d.message || 'That did not work.'); return d; }); });
+  }
+  function keepSession(d) { state.session = { access_token: d.access_token, refresh_token: d.refresh_token, at: Date.now() + (d.expires_in - 60) * 1000 }; commit(); }
+  function freshSession() {
+    if (!state.session || Date.now() < state.session.at) return Promise.resolve();
+    return auth('token?grant_type=refresh_token', { refresh_token: state.session.refresh_token }).then(keepSession, function () { state.session = null; commit(); });
+  }
+
+  // What the server last told us. render() only ever reads these.
+  var board = null, own = [], desk = null, offline = false;
+  function load() {
+    return freshSession().then(function () {
+      return Promise.all([
+        call('board').then(function (d) { offline = false; return d; }, function () { offline = true; return window.SEED.map(function (p) { return Object.assign({ count: 0 }, p); }); }),
+        state.keys.length ? call('mine', { keys: state.keys }).catch(function () { return own; }) : [],
+        state.session ? call('steward_desk').catch(function () { state.session = null; commit(); return null; }) : null,
+      ]);
+    }).then(function (r) { board = r[0]; own = r[1]; desk = r[2]; });
+  }
+  function reload() { return load().then(render); }
+  function steward() { return !!desk; }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -38,11 +70,18 @@
 
   // ---- Projects ----
   function all() {
-    return window.SEED.concat(state.mine).map(function (p) {
-      var count = (p.count || 0) + (state.backed[p.id] ? 1 : 0);
-      var status = p.pending ? 'pending' : (p.live || state.live[p.id]) && count >= p.goal ? 'live' : count >= p.goal ? 'sent' : p.until && p.until < today() ? 'missed' : 'building';
-      return Object.assign({}, p, { count: count, status: status, mineBacked: !!state.backed[p.id] });
-    });
+    var seen = {}, list = [];
+    function add(p) {
+      if (seen[p.id] || p.passed) return;
+      seen[p.id] = true;
+      var status = p.pending ? 'pending' : p.live && p.count >= p.goal ? 'live' : p.count >= p.goal ? 'sent' : p.until && p.until < today() ? 'missed' : 'building';
+      list.push(Object.assign({}, p, { status: status, mineBacked: !!state.backed[p.id] }));
+    }
+    // The steward's and the floater's copies carry more (who is in, how to reach them), so they go first.
+    (desk || []).forEach(function (p) { add(Object.assign({}, p, { pending: p.status === 'pending' })); });
+    own.forEach(function (p) { add(Object.assign({ floatedByMe: true }, p)); });
+    (board || []).forEach(add);
+    return list;
   }
   function find(id) { return all().filter(function (p) { return p.id === id; })[0]; }
   function toGo(p) { return Math.max(0, p.goal - p.count); }
@@ -245,7 +284,7 @@
       }).join('') + '</ul></section>';
   }
   function gift(id) {
-    var p = state.mine.filter(function (x) { return x.id === id; })[0];
+    var p = own.filter(function (x) { return x.id === id; })[0];
     if (!p) { location.hash = '#/'; return; }
     var head = '<a class="back-link" href="#/">&larr; all projects</a><div class="gift"><p class="label">a gift from Knowy</p>' +
       '<h1>It\'s with a steward. Here is who to talk to.</h1>' +
@@ -262,10 +301,10 @@
       app.innerHTML = head + body + '<p class="quiet">From Knowy Plover and the Outer Sunset neighbors who keep the notes. <a href="https://knowy.org/sources">Sources</a></p>' +
         '<div class="row"><a class="btn btn-ink" href="#/">Back to the board</a><a class="btn" href="https://knowy.org" rel="noopener">Ask Knowy more</a></div></div>';
     }
-    if (p.brief) return show(p.brief);
+    if (state.briefs[id]) return show(state.briefs[id]);
     app.innerHTML = head + '<p class="detail" role="status">Knowy is reading the neighborhood notes…</p></div>';
     knowy('design_brief', { idea: (p.title + '. ' + p.blurb).slice(0, 600) }).then(function (text) {
-      state.mine.forEach(function (x) { if (x.id === id) x.brief = text; });
+      state.briefs[id] = text;
       commit();
       if (location.hash === '#/gift/' + id) show(text);
     }).catch(function () {
@@ -284,25 +323,28 @@
     var going = ps.filter(function (p) { return p.status === 'live' || p.status === 'sent'; })
       .sort(function (a, b) { return (a.status === 'live' ? 0 : 1) - (b.status === 'live' ? 0 : 1); });
     var pending = ps.filter(function (p) { return p.status === 'pending'; });
-    var steward = state.role === 'steward';
+    var isSteward = steward();
 
     var html = '';
     if (pending.length) {
-      html += '<section class="sec"><div class="sec-head"><h2>' + (steward ? 'Waiting on you' : 'Yours, waiting on a steward') + '</h2>' +
-        '<p>' + (steward ? 'Have a quick chat with them first. Then say yes and it goes up.' : 'A steward will reach out for a quick chat, then it goes up.') + '</p></div><div class="queue">' +
+      html += '<section class="sec"><div class="sec-head"><h2>' + (isSteward ? 'Waiting on you' : 'Yours, waiting on a steward') + '</h2>' +
+        '<p>' + (isSteward ? 'Have a quick chat with them first. Then say yes and it goes up.' : 'A steward will reach out for a quick chat, then it goes up.') + '</p></div><div class="queue">' +
         pending.map(function (p) {
           return '<div class="q"><h3>' + esc(p.title) + '</h3><p>' + esc(p.blurb) + '</p>' +
             (p.iconWish ? '<p class="by">icon request: ' + esc(p.iconWish) + '</p>' : '') +
             (p.photo ? '<p class="by">photo attached</p>' : '') +
-            (steward ? '' : '<p><a href="#/gift/' + esc(p.id) + '">Your gift from Knowy: who to talk to and who to send it to</a></p>') +
+            (p.floatedByMe ? '<p><a href="#/gift/' + esc(p.id) + '">Your gift from Knowy: who to talk to and who to send it to</a></p>' : '') +
+            (isSteward && p.iconWish ? '<label class="f">Put an icon on their board<select data-icon="' + esc(p.id) + '"><option value="">Choose one</option>' +
+              Object.keys(ICONS).map(function (k) { return '<option>' + k + '</option>'; }).join('') + '</select></label>' : '') +
             '<p class="by">' + esc(p.by) + ' needs ' + p.goal + ' ' + esc(p.unit) +
             (p.reach ? ' · ' + esc(p.reach) : '') + '</p>' +
-            (steward ? '<div class="row"><button class="btn btn-go" type="button" data-approve="' + esc(p.id) + '">Yes, put it up</button>' +
+            (isSteward ? '<div class="row"><button class="btn btn-go" type="button" data-approve="' + esc(p.id) + '">Yes, put it up</button>' +
               '<button class="btn" type="button" data-pass="' + esc(p.id) + '">Not this one</button></div>' : '') +
             '</div>';
         }).join('') + '</div></section>';
     }
 
+    if (offline) html += '<p class="note">The board is not answering right now, so this is an old copy. Try again in a minute.</p>';
     html += '<section class="sec" aria-labelledby="h-b"><div class="sec-head"><h2 id="h-b">Paddling out</h2><p>Small waves first. Count yourself in.</p></div>' +
       (building.length ? '<div class="grid">' + building.map(card).join('') + '</div>'
         : '<p class="empty">Nothing building right now. Float the first one.</p>') + '</section>';
@@ -310,7 +352,7 @@
     if (going.length) {
       html += '<section class="sec" aria-labelledby="h-s"><div class="sec-head"><h2 id="h-s">Sent</h2><p>Enough neighbors said yes. These are happening.</p></div>' +
         '<div class="grid">' + going.map(function (p) {
-          var extra = steward && p.status === 'sent' ? '<div class="under" style="padding-top:0"><button class="btn" style="position:relative;z-index:1" type="button" data-live="' + esc(p.id) + '">Mark as live</button></div>' : '';
+          var extra = isSteward && p.status === 'sent' ? '<div class="under" style="padding-top:0"><button class="btn" style="position:relative;z-index:1" type="button" data-live="' + esc(p.id) + '">Mark as live</button></div>' : '';
           return card(p).replace('</article>', extra + '</article>');
         }).join('') + '</div></section>';
     }
@@ -341,13 +383,17 @@
       '<p class="by">floated by ' + esc(p.by) + ' · ' + swell(p) + '</p>' +
       '<p class="detail">' + esc(p.detail || p.blurb) + '</p>' +
       (p.status === 'building' ? '<p class="hint">When it goes, ' + esc(p.by) + ' gets in touch with everyone who is in and you sort out the details together.</p>' : '') +
-      (p.status === 'pending' ? '<p class="note">Not on the board yet.</p>' : !open ? '' :
+      (p.status === 'pending' ? '<p class="note">Not on the board yet. A steward will reach out for a quick chat.</p>' : !open ? '' :
         (mine ? '<p class="note">You\'re in as ' + esc(mine.name) + (mine.pledge ? ', with $' + esc(mine.pledge) + ' pledged' : '') +
           ((mine.ways || []).length ? ', and you offered to ' + esc(mine.ways.join(', ').toLowerCase()) : '') +
           '. ' + esc(p.by) + ' will be in touch when it goes. <button class="link" type="button" data-unback="' + esc(p.id) + '">Take my name off</button></p>'
           : '<div class="tiers"><h2 class="label">Ways in</h2>' + ways.map(function (w) {
             return '<button class="tier" type="button" data-back="' + esc(p.id) + '" data-way="' + esc(w.key) + '"><b>' + esc(w.label) + '</b><span>' + esc(w.hint) + '</span></button>';
           }).join('') + '</div>')) +
+      (p.backers ? '<div class="tiers"><h2 class="label">Who is in (only you' + (p.floatedByMe ? ' and the stewards' : ' stewards and ' + esc(p.by)) + ' see this)</h2>' +
+        (p.backers.length ? '<ul class="mini plain">' + p.backers.map(function (b) {
+          return '<li><a><div><b>' + esc(b.name) + ' · ' + esc(b.reach) + '</b><span>' + esc([b.pledge ? '$' + b.pledge + ' pledged' : ''].concat(b.ways || [], b.note ? ['"' + b.note + '"'] : []).filter(Boolean).join(' · ')) + '</span></div></a></li>';
+        }).join('') + '</ul>' : '<p class="hint">Nobody yet. Pass it on.</p>') + '</div>' : '') +
       '<div class="print-only"><p class="flyer-cta">Count yourself in:</p><p class="flyer-url">' + esc(location.host + location.pathname + '#/p/' + p.id) + '</p>' +
       (rest.length ? '<p class="left">Also building in the Sunset</p>' + mini(rest) : '') +
       '<p class="quiet">SEND IT! The Sunset neighborhood kickstarter.</p></div>' +
@@ -471,56 +517,112 @@
 
   function fail(form, msg) { var e = form.querySelector('.err'); e.textContent = msg; e.hidden = false; }
 
+  function busy(f, on) { var b = f.querySelector('[type=submit]'); if (b) b.disabled = on; }
+
+  // ---- Steward sign-in: a code by email, for the stewards on the list ----
+  function openSignIn() {
+    dlg.innerHTML = '<form class="dlg-pad" id="signin" novalidate><h2 id="dlg-title">Steward desk</h2>' +
+      '<p>For the neighbors who keep this board. We email you a six-digit code.</p>' +
+      '<label class="f">Your email<input type="text" name="email" inputmode="email" autocomplete="email" required></label>' +
+      '<label class="f" id="code-row" hidden>The code we sent<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>' +
+      '<p class="err" role="alert" hidden></p>' +
+      '<div class="row"><button class="btn btn-go" type="submit">Send me a code</button><button class="btn" type="button" data-close>Not now</button></div></form>';
+    dlg.showModal();
+  }
+
   // ---- Events ----
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-back],[data-share],[data-close],[data-print],[data-regift],[data-unback],[data-approve],[data-pass],[data-live]');
     if (!t) return;
+    function act(action) { t.disabled = true; call('steward_set', { p_id: t.dataset[action], action: action }).then(reload, function (err) { t.disabled = false; alert(err.message); }); }
     if (t.dataset.back) openBack(t.dataset.back, t.dataset.way);
     else if (t.dataset.share) share(t.dataset.share, t);
     else if ('close' in t.dataset) { dlg.close(); }
     else if ('print' in t.dataset) { window.print(); }
     else if ('regift' in t.dataset) { render(); }
-    else if (t.dataset.unback) { delete state.backed[t.dataset.unback]; commit(); render(); }
-    else if (t.dataset.approve) {
-      state.mine.forEach(function (p) { if (p.id === t.dataset.approve) delete p.pending; });
-      commit(); render();
+    else if (t.dataset.unback) {
+      var id = t.dataset.unback, mine = state.backed[id];
+      t.disabled = true;
+      call('unback', { p_token: mine.token }).then(function () { delete state.backed[id]; commit(); return reload(); }, function (err) { t.disabled = false; alert(err.message); });
     }
-    else if (t.dataset.pass) { state.mine = state.mine.filter(function (p) { return p.id !== t.dataset.pass; }); commit(); render(); }
-    else if (t.dataset.live) { state.live[t.dataset.live] = true; commit(); render(); }
+    else if (t.dataset.approve) act('approve');
+    else if (t.dataset.pass) act('pass');
+    else if (t.dataset.live) act('live');
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset && t.dataset.icon && t.value) call('steward_set', { p_id: t.dataset.icon, action: 'icon', value: t.value }).then(reload, function (err) { alert(err.message); });
   });
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
-  dlg.addEventListener('close', render);
+  dlg.addEventListener('close', function () { if (document.body.dataset.view !== 'float') render(); });
+
+  function upload(dataUrl) {
+    if (!dataUrl) return Promise.resolve('');
+    var name = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)) + '.jpg';
+    return fetch(dataUrl).then(function (r) { return r.blob(); }).then(function (blob) {
+      return fetch(SB.url + '/storage/v1/object/photos/' + name, { method: 'POST', headers: { apikey: SB.key, Authorization: 'Bearer ' + SB.key, 'content-type': 'image/jpeg' }, body: blob });
+    }).then(function (r) {
+      if (!r.ok) throw new Error('The photo did not upload. Try a smaller one, or send it without.');
+      return SB.url + '/storage/v1/object/public/photos/' + name;
+    });
+  }
 
   document.addEventListener('submit', function (e) {
     var f = e.target, fid = f.getAttribute('id'); // not f.id: the back form has an input named id
     e.preventDefault();
     var d = {};
     new FormData(f).forEach(function (v, k) { if (typeof v === 'string') d[k] = v.trim(); });
+    function oops(err) { busy(f, false); fail(f, err.message); }
     if (fid === 'back') {
       if (!d.name || !d.reach) return fail(f, 'A name and a way to reach you, so this is a real yes.');
-      state.me = { name: d.name, reach: d.reach };
-      state.backed[d.id] = { name: d.name, reach: d.reach, pledge: d.way_money && Number(d.pledge) > 0 ? Math.round(Number(d.pledge)) : 0,
-        ways: Object.keys(d).filter(function (k) { return k.indexOf('way_') === 0; }).map(function (k) { return d[k]; }), note: d.note || '', at: Date.now() };
-      commit();
-      backed(d.id);
+      var ways = Object.keys(d).filter(function (k) { return k.indexOf('way_') === 0; }).map(function (k) { return d[k]; });
+      var pledge = d.way_money && Number(d.pledge) > 0 ? Math.round(Number(d.pledge)) : 0;
+      busy(f, true);
+      call('back_project', { p_id: d.id, p_name: d.name, p_reach: d.reach, p_pledge: pledge, p_ways: ways, p_note: d.note || '' }).then(function (r) {
+        state.me = { name: d.name, reach: d.reach };
+        state.backed[d.id] = { token: r.token, name: d.name, pledge: pledge, ways: ways };
+        commit();
+        return load();
+      }).then(function () { backed(d.id); }, oops);
     } else if (fid === 'float') {
       var goal = parseInt(d.goal, 10);
       if (!d.title || !d.blurb || !d.unit || !d.by || !d.reach) return fail(f, 'Fill in each part, then send it.');
       if (!(goal >= 2 && goal <= 5000)) return fail(f, 'Pick a number of neighbors between 2 and 5000.');
       if (!/^\d{4}-\d\d-\d\d$/.test(d.until) || d.until < today()) return fail(f, 'Pick a day to count by, today or later.');
-      var colors = ['kelp', 'sun', 'poppy', 'ink', 'rose'];
-      state.me = { name: d.by, reach: d.reach };
-      state.mine.push({
-        id: 'm' + Date.now().toString(36), title: d.title, blurb: d.blurb, detail: d.blurb, by: d.by, reach: d.reach,
-        unit: d.unit, goal: goal, until: d.until, count: 0, color: colors[state.mine.length % colors.length], pending: true,
-        icon: d.icon === 'ask' ? 'spark' : ICONS[d.icon] ? d.icon : 'wave', iconWish: d.icon === 'ask' ? d.iconWish || '' : '',
-        ways: Object.keys(WAYS).filter(function (k) { return d['way_' + k] === 'on'; }), wayCustom: d.wayCustom || '',
-        photo: pendingPhoto, share: d.share === 'on',
-      });
-      if (d.icon === 'ask' && !d.iconWish) { state.mine.pop(); return fail(f, 'Say what the custom icon should be, or pick one above.'); }
-      pendingPhoto = '';
-      commit();
-      location.hash = '#/gift/' + state.mine[state.mine.length - 1].id;
+      if (d.icon === 'ask' && !d.iconWish) return fail(f, 'Say what the custom icon should be, or pick one above.');
+      busy(f, true);
+      upload(pendingPhoto).then(function (photo) {
+        return call('float_project', { payload: {
+          title: d.title, blurb: d.blurb, by: d.by, reach: d.reach, unit: d.unit, goal: goal, until: d.until,
+          icon: d.icon === 'ask' ? 'spark' : d.icon, iconWish: d.icon === 'ask' ? d.iconWish : '',
+          ways: Object.keys(WAYS).filter(function (k) { return d['way_' + k] === 'on'; }), wayCustom: d.wayCustom || '',
+          photo: photo, share: d.share === 'on',
+        } });
+      }).then(function (r) {
+        pendingPhoto = '';
+        state.me = { name: d.by, reach: d.reach };
+        state.keys.push(r.key);
+        commit();
+        return load().then(function () { location.hash = '#/gift/' + r.id; });
+      }).catch(oops);
+    } else if (fid === 'signin') {
+      var email = (d.email || '').toLowerCase(), row = f.querySelector('#code-row');
+      if (!email) return fail(f, 'Your email, please.');
+      busy(f, true);
+      if (row.hidden) {
+        auth('otp', { email: email, create_user: false }).then(function () {
+          busy(f, false); row.hidden = false; f.querySelector('.err').hidden = true;
+          f.querySelector('[type=submit]').textContent = 'Open the desk'; f.elements.code.focus();
+        }, function () { oops(new Error('That email is not on the steward list, or a code was just sent. Wait a minute and try again.')); });
+      } else {
+        auth('verify', { type: 'email', email: email, token: d.code }).then(function (r) {
+          keepSession(r);
+          return load();
+        }).then(function () {
+          if (!desk) { state.session = null; commit(); throw new Error('That email is not on the steward list.'); }
+          dlg.close();
+        }).catch(function (err) { oops(new Error(/steward list/.test(err.message) ? err.message : 'That code did not work. Check it, or ask for a new one.')); });
+      }
     }
   });
 
@@ -538,19 +640,27 @@
   });
 
   roleBtn.addEventListener('click', function () {
-    state.role = state.role === 'steward' ? 'neighbor' : 'steward';
-    commit(); render();
+    if (!steward()) return openSignIn();
+    state.session = null; commit(); reload();
   });
 
   function render() {
     var h = location.hash || '#/';
-    roleBtn.textContent = state.role === 'steward' ? 'Viewing as a steward. Switch to neighbor' : 'Steward view';
+    roleBtn.textContent = steward() ? 'Steward desk is open. Sign out' : 'Steward sign in';
     document.body.dataset.view = h.indexOf('#/p/') === 0 ? 'project' : h === '#/float' ? 'float' : h.indexOf('#/gift/') === 0 ? 'gift' : 'home';
+    if (!board) { app.innerHTML = '<p class="detail" role="status">Paddling out…</p>'; return; }
     if (h.indexOf('#/p/') === 0) project(decodeURIComponent(h.slice(4)));
     else if (h === '#/float') floatForm();
     else if (h.indexOf('#/gift/') === 0) gift(decodeURIComponent(h.slice(7)));
     else home();
   }
-  window.addEventListener('hashchange', function () { if (dlg.open) dlg.close(); render(); window.scrollTo(0, 0); app.focus({ preventScroll: true }); });
+  window.addEventListener('hashchange', function () {
+    var h = location.hash;
+    if (dlg.open) dlg.close();
+    render(); window.scrollTo(0, 0); app.focus({ preventScroll: true });
+    // Counts move while you are away: pick up the latest whenever you come back to the board or a project.
+    if (h !== '#/float' && h.indexOf('#/gift/') !== 0) load().then(function () { if (location.hash === h && !dlg.open) render(); });
+  });
   render();
+  reload();
 })();
