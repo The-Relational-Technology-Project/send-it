@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/dreams", "destination": "/api/feed?r=dreams" },
+    { "source": "/plans", "destination": "/api/feed?r=plans" },
+    { "source": "/meta", "destination": "/api/feed?r=meta" },
+    { "source": "/.well-known/neighborhood", "destination": "/api/feed?r=well-known" }
+  ]
+}

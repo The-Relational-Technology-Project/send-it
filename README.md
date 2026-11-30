@@ -18,6 +18,12 @@ Dusk over the avenues: a peach fade at the top, stucco pastels, no boxes. Every 
 - **Photos:** optional. When there is one, it leads the project page.
 - **Small waves first:** the board lists the smallest goals first. We are learning as a community.
 
+## Wired to the neighborhood commons
+
+- **A gift from Knowy.** After a neighbor floats a project, [Knowy](https://knowy.org) (the Outer Sunset's knowledge commons) reads the idea and returns who to talk to first, which groups to send it to, what already exists, and where to bring it up in person. The call goes straight from the browser to Knowy's `design_brief`.
+- **A feed back.** The board is published in [Neighborhood API](https://github.com/The-Relational-Technology-Project/neighborhood-api) shape so Knowy and other local tools can read it: `/dreams` (still gathering neighbors), `/plans` (reached their number), `/meta`, and `/.well-known/neighborhood`. See `api/feed.js`.
+- **What the feed never carries:** how to reach anyone, who backed what, photos, or sample counts.
+
 ## What the commons taught it
 
 Design choices borrowed from the [Relational Tech commons](https://studio.relationaltechproject.org/library) and the [Outer Sunset commons](https://knowy.org):

@@ -201,6 +201,81 @@
     });
   }
 
+  // ---- A gift from Knowy ----
+  // When a neighbor floats a project, the Outer Sunset commons reads the idea and says who to talk to
+  // and who to send it to. The reply is text from elsewhere: parsed, never trusted, always escaped.
+  function knowy(tool, args) {
+    return fetch('https://knowy.org/mcp', {
+      method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }),
+    }).then(function (r) { return r.json(); }).then(function (d) { return d.result.content[0].text; });
+  }
+  function briefItem(s) {
+    var it = {}, m;
+    s = s.replace(/^\[[a-z-]+\]\s*/i, '');
+    m = s.match(/\s*\(([^()]*?),\s*(https?:\/\/[^\s;)]+)(?:;\s*id [^)]*)?\)\s*$/);
+    if (m) { it.source = m[1]; it.url = m[2]; s = s.slice(0, m.index); }
+    var urls = s.match(/https?:\/\/[^\s)]+/g);
+    if (urls) it.url = urls[urls.length - 1];
+    var i = s.indexOf(': ');
+    it.title = (i > 0 ? s.slice(0, i) : s).trim();
+    it.text = (i > 0 ? s.slice(i + 2) : '').replace(/https?:\/\/\S+/g, '').replace(/\bReach:\s*/g, '').replace(/\s+/g, ' ').trim();
+    if (it.text.length > 210) it.text = it.text.slice(0, 200).replace(/\s\S*$/, '') + '…';
+    return it;
+  }
+  function parseBrief(text) {
+    var out = { talk: [], send: [], here: [], soon: [], others: [] }, sec = '';
+    String(text).split('\n').forEach(function (line) {
+      line = line.trim();
+      if (line.indexOf('## ') === 0) {
+        var h = line.toLowerCase();
+        sec = h.indexOf('already here') > -1 ? 'here' : h.indexOf('coming up') > -1 ? 'soon' : h.indexOf('who to talk') > -1 ? 'talk' : h.indexOf('more-than-human') > -1 ? 'others' : '';
+      } else if (/^groups glad to meet people/i.test(line)) sec = 'send';
+      else if (line.indexOf('- ') === 0 && out[sec]) out[sec].push(briefItem(line.slice(2)));
+    });
+    return out;
+  }
+  function giftList(title, sub, items, n) {
+    if (!items.length) return '';
+    return '<section class="gift-sec"><div class="sec-head"><h2>' + title + '</h2><p>' + sub + '</p></div><ul class="mini plain">' +
+      items.slice(0, n).map(function (it) {
+        var href = /^https?:\/\//.test(it.url || '') ? it.url : '';
+        var inner = '<div><b>' + esc(it.title) + '</b><span>' + esc(it.text) + (it.source ? ' · from ' + esc(it.source) : '') + '</span></div>';
+        return '<li>' + (href ? '<a href="' + esc(href) + '" rel="noopener">' + inner + '<em>open</em></a>' : '<a>' + inner + '</a>') + '</li>';
+      }).join('') + '</ul></section>';
+  }
+  function gift(id) {
+    var p = state.mine.filter(function (x) { return x.id === id; })[0];
+    if (!p) { location.hash = '#/'; return; }
+    var head = '<a class="back-link" href="#/">&larr; all projects</a><div class="gift"><p class="label">a gift from Knowy</p>' +
+      '<h1>It\'s with a steward. Here is who to talk to.</h1>' +
+      '<p class="hint"><b>' + esc(p.title) + '</b> goes up after a quick chat. While you wait: Knowy is the Outer Sunset\'s knowledge commons, kept by neighbors. It read your idea and pulled this from the neighborhood notes. A start, not the whole picture.</p>';
+    function show(text) {
+      var b = parseBrief(text);
+      var body = giftList('Talk to first', 'People who know this ground. A conversation before you build.', b.talk, 5) +
+        giftList('Send it to', 'Groups glad to meet people. When your project is up, pass them the link.', b.send, 8) +
+        giftList('Already here', 'Build with these, not around them.', b.here, 5) +
+        giftList('Coming up', 'Places to bring it up in person.', b.soon, 4) +
+        (b.others.length ? '<p class="note">If it touches the beach, the dunes, or the animals here, ask their advocates first: ' +
+          esc(b.others.map(function (o) { return o.title.replace(/\s*\(.*$/, ''); }).join(', ')) + '. <a href="https://knowy.org">Knowy</a> can say who.</p>' : '');
+      if (!body) body = '<p class="detail" style="white-space:pre-wrap">' + esc(text) + '</p>';
+      app.innerHTML = head + body + '<p class="quiet">From Knowy Plover and the Outer Sunset neighbors who keep the notes. <a href="https://knowy.org/sources">Sources</a></p>' +
+        '<div class="row"><a class="btn btn-ink" href="#/">Back to the board</a><a class="btn" href="https://knowy.org" rel="noopener">Ask Knowy more</a></div></div>';
+    }
+    if (p.brief) return show(p.brief);
+    app.innerHTML = head + '<p class="detail" role="status">Knowy is reading the neighborhood notes…</p></div>';
+    knowy('design_brief', { idea: (p.title + '. ' + p.blurb).slice(0, 600) }).then(function (text) {
+      state.mine.forEach(function (x) { if (x.id === id) x.brief = text; });
+      commit();
+      if (location.hash === '#/gift/' + id) show(text);
+    }).catch(function () {
+      if (location.hash !== '#/gift/' + id) return;
+      app.innerHTML = head + '<p class="note">Knowy did not answer just now. Your project is still with a steward.</p>' +
+        '<div class="row"><button class="btn btn-ink" type="button" data-regift>Try again</button><a class="btn" href="#/">Back to the board</a></div></div>';
+    });
+    document.title = 'A gift from Knowy · SEND IT!';
+  }
+
   // ---- Views ----
   function home() {
     var ps = all();
@@ -219,6 +294,7 @@
           return '<div class="q"><h3>' + esc(p.title) + '</h3><p>' + esc(p.blurb) + '</p>' +
             (p.iconWish ? '<p class="by">icon request: ' + esc(p.iconWish) + '</p>' : '') +
             (p.photo ? '<p class="by">photo attached</p>' : '') +
+            (steward ? '' : '<p><a href="#/gift/' + esc(p.id) + '">Your gift from Knowy: who to talk to and who to send it to</a></p>') +
             '<p class="by">' + esc(p.by) + ' needs ' + p.goal + ' ' + esc(p.unit) +
             (p.reach ? ' · ' + esc(p.reach) : '') + '</p>' +
             (steward ? '<div class="row"><button class="btn btn-go" type="button" data-approve="' + esc(p.id) + '">Yes, put it up</button>' +
@@ -308,6 +384,7 @@
         return '<label><input type="checkbox" name="way_' + k + '"' + (k === 'help' ? ' checked' : '') + '><span>' + WAYS[k][0] + '</span></label>';
       }).join('') + '</fieldset>' +
       '<label class="f">Another way, in your words <small>Optional.</small><input type="text" name="wayCustom" maxlength="40" placeholder="Bring a dish"></label>' +
+      '<label class="check"><input type="checkbox" name="share" checked><span>List it in the neighborhood commons once it is up, so Knowy and other local tools can find it. <small>Only the project and your first name. Never how to reach you, never who is in.</small></span></label>' +
       '<div class="two"><label class="f">Your name<input type="text" name="by" maxlength="40" required autocomplete="name" value="' + esc(state.me.name || '') + '"></label>' +
       '<label class="f">How to reach you<input type="text" name="reach" maxlength="80" required placeholder="Phone or email" value="' + esc(state.me.reach || '') + '"></label></div>' +
       '<p class="err" role="alert" hidden></p>' +
@@ -396,12 +473,13 @@
 
   // ---- Events ----
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-back],[data-share],[data-close],[data-print],[data-unback],[data-approve],[data-pass],[data-live]');
+    var t = e.target.closest('[data-back],[data-share],[data-close],[data-print],[data-regift],[data-unback],[data-approve],[data-pass],[data-live]');
     if (!t) return;
     if (t.dataset.back) openBack(t.dataset.back, t.dataset.way);
     else if (t.dataset.share) share(t.dataset.share, t);
     else if ('close' in t.dataset) { dlg.close(); }
     else if ('print' in t.dataset) { window.print(); }
+    else if ('regift' in t.dataset) { render(); }
     else if (t.dataset.unback) { delete state.backed[t.dataset.unback]; commit(); render(); }
     else if (t.dataset.approve) {
       state.mine.forEach(function (p) { if (p.id === t.dataset.approve) delete p.pending; });
@@ -437,12 +515,12 @@
         unit: d.unit, goal: goal, until: d.until, count: 0, color: colors[state.mine.length % colors.length], pending: true,
         icon: d.icon === 'ask' ? 'spark' : ICONS[d.icon] ? d.icon : 'wave', iconWish: d.icon === 'ask' ? d.iconWish || '' : '',
         ways: Object.keys(WAYS).filter(function (k) { return d['way_' + k] === 'on'; }), wayCustom: d.wayCustom || '',
-        photo: pendingPhoto,
+        photo: pendingPhoto, share: d.share === 'on',
       });
       if (d.icon === 'ask' && !d.iconWish) { state.mine.pop(); return fail(f, 'Say what the custom icon should be, or pick one above.'); }
       pendingPhoto = '';
       commit();
-      location.hash = '#/';
+      location.hash = '#/gift/' + state.mine[state.mine.length - 1].id;
     }
   });
 
@@ -467,9 +545,10 @@
   function render() {
     var h = location.hash || '#/';
     roleBtn.textContent = state.role === 'steward' ? 'Viewing as a steward. Switch to neighbor' : 'Steward view';
-    document.body.dataset.view = h.indexOf('#/p/') === 0 ? 'project' : h === '#/float' ? 'float' : 'home';
+    document.body.dataset.view = h.indexOf('#/p/') === 0 ? 'project' : h === '#/float' ? 'float' : h.indexOf('#/gift/') === 0 ? 'gift' : 'home';
     if (h.indexOf('#/p/') === 0) project(decodeURIComponent(h.slice(4)));
     else if (h === '#/float') floatForm();
+    else if (h.indexOf('#/gift/') === 0) gift(decodeURIComponent(h.slice(7)));
     else home();
   }
   window.addEventListener('hashchange', function () { if (dlg.open) dlg.close(); render(); window.scrollTo(0, 0); app.focus({ preventScroll: true }); });
