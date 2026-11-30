@@ -49,13 +49,33 @@
 
   // The project name is the star: big type on a flat block of color. No motion.
   function poster(p, inner) {
-    var stamp = p.status === 'live' ? '<span class="stamp stamp-live">LIVE</span>' : p.status === 'sent' ? '<span class="stamp">SENT</span>' : '';
+    var stamp = p.status === 'live' ? '<span class="stamp stamp-live">LIVE</span>' : p.status === 'sent' ? '<span class="stamp">SENT</span>' : flag(p);
     return '<div class="poster c-' + esc(p.color) + '">' + inner + stamp + '</div>';
   }
   function meter(p) {
     var pct = Math.min(100, Math.round((p.count / p.goal) * 100));
     return '<div class="meter c-' + esc(p.color) + '"><div class="bar" role="img" aria-label="' + p.count + ' of ' + p.goal + '"><i style="width:' + pct + '%"></i></div>' +
       (p.count ? '<p><b>' + p.count + '</b> of ' + p.goal + ' ' + esc(p.unit) + '</p>' : '<p><b>Be first.</b> Needs ' + p.goal + ' ' + esc(p.unit) + '</p>') + '</div>';
+  }
+
+  function daysLeft(p) {
+    if (!p.until) return null;
+    var a = p.until.split('-'), t = new Date(); t.setHours(0, 0, 0, 0);
+    return Math.max(0, Math.round((new Date(+a[0], a[1] - 1, +a[2]) - t) / 864e5));
+  }
+  // The three numbers, big: who is in, how far to go, how long is left.
+  function stats(p) {
+    var d = daysLeft(p), cells = [[p.count, 'in']];
+    if (p.status === 'building') { cells.push([toGo(p), 'to go']); if (d !== null) cells.push([d, d === 1 ? 'day left' : 'days left']); }
+    else cells.push([p.goal, 'needed']);
+    return '<div class="stats">' + cells.map(function (c) { return '<div><b>' + c[0] + '</b><span>' + c[1] + '</span></div>'; }).join('') + '</div>';
+  }
+  function flag(p) {
+    if (p.status !== 'building' || !p.count) return '';
+    var d = daysLeft(p);
+    if (toGo(p) <= Math.max(1, p.goal * 0.25)) return '<span class="stamp stamp-live">Almost there</span>';
+    if (d !== null && d <= 7) return '<span class="stamp">Last days</span>';
+    return '';
   }
 
   function statusLine(p) {
@@ -178,20 +198,24 @@
   function project(id) {
     var p = find(id);
     if (!p) { location.hash = '#/'; return; }
-    var ways = ['Count me in'];
-    if (p.ways && p.ways.money) ways.push('Chip in');
-    if (p.ways && p.ways.help) ways.push('Lend a hand');
+    var ways = [['', 'Count me in', 'Add your name. This is what moves the number.']];
+    if (p.ways && p.ways.money) ways.push(['money', 'Chip in', 'Pledge a few dollars to help it start. Nothing is charged here.']);
+    if (p.ways && p.ways.help) ways.push(['help', 'Lend a hand', p.helpHint ? p.helpHint.charAt(0).toUpperCase() + p.helpHint.slice(1) + '.' : 'Offer your time or what you have.']);
     var rest = others(p.id, 3);
     var mine = state.backed[p.id];
     app.innerHTML = '<a class="back-link" href="#/">&larr; All projects</a>' +
       '<article class="proj"><div class="card">' + poster(p, '<h1 class="name">' + esc(p.title) + '</h1>') +
-      '<div class="card-body">' + meter(p) + '<p class="left">' + esc(statusLine(p)) + '</p></div></div>' +
+      '<div class="card-body">' + stats(p) + meter(p) +
+      (p.status === 'building' ? '<p class="allor"><b>All or nothing.</b> It only happens if ' + p.goal + ' are in' + (p.until ? ' by ' + day(p.until) : '') + '.</p>'
+        : '<p class="left">' + esc(statusLine(p)) + '</p>') + '</div></div>' +
       '<div class="proj-main">' +
       '<p class="by"><span class="dot" aria-hidden="true">' + esc(initials(p.by)) + '</span>Floated by ' + esc(p.by) + '</p>' +
       '<p class="detail">' + esc(p.detail || p.blurb) + '</p>' +
       (p.status === 'building' ? '<p class="hint">When it goes, ' + esc(p.by) + ' gets in touch with everyone who is in and you sort out the details together.</p>' : '') +
       (p.status === 'pending' ? '<p class="note">Not on the board yet.</p>' : p.status === 'missed' ? '' :
-        '<ul class="ways" aria-label="Ways to back this">' + ways.map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul>' +
+        (mine ? '' : '<div class="tiers"><h2 class="label">Ways in</h2>' + ways.map(function (w) {
+          return '<button class="tier" type="button" data-back="' + esc(p.id) + '" data-way="' + w[0] + '"><b>' + w[1] + '</b><span>' + esc(w[2]) + '</span></button>';
+        }).join('') + '</div>') +
         (mine ? '<p class="note">You\'re in as ' + esc(mine.name) + (mine.pledge ? ', with $' + esc(mine.pledge) + ' pledged' : '') + (mine.help ? ', and you offered a hand' : '') +
           '. ' + esc(p.by) + ' will be in touch when it goes. <button class="link" type="button" data-unback="' + esc(p.id) + '">Take my name off</button></p>' : '') +
         '<div class="row act">' + backBtn(p) + '<button class="btn" type="button" data-share="' + esc(p.id) + '">Pass it on</button>' +
@@ -208,6 +232,8 @@
   function floatForm() {
     app.innerHTML = '<a class="back-link" href="#/">&larr; All projects</a>' +
       '<form class="form" id="float" novalidate><h1>Float a project</h1>' +
+      '<div class="card preview" aria-hidden="true"><div class="poster c-kelp"><p class="name" id="pv-name">Your project</p></div>' +
+      '<div class="card-body"><p id="pv-need"><b>Be first.</b> Needs 20 neighbors</p></div></div>' +
       '<p class="hint">Anything you would do if enough neighbors were in. Small is the point: five people on a porch counts. A steward reaches out for a quick chat, then it goes up.</p>' +
       '<label class="f">What is it?<input type="text" name="title" maxlength="70" required placeholder="A tool library on 46th"></label>' +
       '<label class="f">Say a little more<textarea name="blurb" maxlength="400" required placeholder="What happens, who it is for, what backing means."></textarea></label>' +
@@ -226,7 +252,7 @@
   }
 
   // ---- Backing ----
-  function openBack(id) {
+  function openBack(id, way) {
     var p = find(id);
     if (!p) return;
     dlg.innerHTML = '<form class="dlg-pad" id="back" novalidate><h2 id="dlg-title">Count me in</h2>' +
@@ -241,6 +267,9 @@
       '<div class="row"><button class="btn btn-go" type="submit">I\'m in</button><button class="btn btn-plain" type="button" data-close>Not now</button></div>' +
       '<input type="hidden" name="id" value="' + esc(p.id) + '"></form>';
     dlg.showModal();
+    var f = dlg.querySelector('#back');
+    if (way === 'help' && f.elements.help) f.elements.help.checked = true;
+    if (way === 'money' && f.elements.pledge) f.elements.pledge.placeholder = '20';
   }
 
   function backed(id) {
@@ -274,7 +303,7 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-back],[data-share],[data-close],[data-print],[data-unback],[data-approve],[data-pass],[data-live]');
     if (!t) return;
-    if (t.dataset.back) openBack(t.dataset.back);
+    if (t.dataset.back) openBack(t.dataset.back, t.dataset.way);
     else if (t.dataset.share) share(t.dataset.share, t);
     else if ('close' in t.dataset) { dlg.close(); }
     else if ('print' in t.dataset) { window.print(); }
@@ -315,6 +344,14 @@
       commit();
       location.hash = '#/';
     }
+  });
+
+  // The float form shows the flyer taking shape as you type.
+  document.addEventListener('input', function (e) {
+    var f = e.target.form;
+    if (!f || f.getAttribute('id') !== 'float') return;
+    document.getElementById('pv-name').textContent = f.elements.title.value.trim() || 'Your project';
+    document.getElementById('pv-need').innerHTML = '<b>Be first.</b> Needs ' + esc(parseInt(f.elements.goal.value, 10) || 20) + ' ' + esc(f.elements.unit.value.trim() || 'neighbors');
   });
 
   roleBtn.addEventListener('click', function () {

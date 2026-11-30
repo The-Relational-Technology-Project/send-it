@@ -239,3 +239,36 @@ dialog::backdrop { background: rgba(22, 38, 58, .55); }
   .two { grid-template-columns: 1fr; }
   .form .row .btn { flex: 1; }
 }
+
+/* Borrowed from Kickstarter, kept neighborly: three big numbers, all-or-nothing, ways in */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stats div { display: grid; gap: 2px; }
+.stats b { font: 400 clamp(30px, 9vw, 40px)/1 var(--display); }
+.stats span { font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+.allor { font-size: 15px; }
+.label { font: 700 13px/1.2 var(--body); letter-spacing: .12em; text-transform: uppercase; }
+.tiers { display: grid; gap: 10px; }
+.tier {
+  display: grid; gap: 2px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: var(--paper); border: 2px solid var(--ink); border-radius: var(--r);
+  padding: 12px 44px 12px 14px; min-height: 64px; position: relative;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.tier::after { content: '+'; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font: 700 24px/1 var(--body); color: var(--poppy-text); }
+.tier:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink); }
+.tier:active { transform: none; box-shadow: none; background: var(--foam); }
+.tier b { font-size: 18px; }
+.tier span { font-size: 15px; color: var(--ink-soft); }
+.stamp { font-size: 17px; }
+.preview { max-width: 340px; }
+.preview .poster { min-height: 96px; padding: 16px 14px; }
+.preview .name { font-size: 26px; overflow-wrap: anywhere; }
+.name { overflow-wrap: anywhere; }
+@media (max-width: 639px) {
+  .poster { min-height: 108px; padding: 16px 14px 18px; }
+  .card-body { padding: 12px 14px 14px; gap: 10px; }
+  .grid { gap: 14px; }
+  .preview { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { .tier { transition: none; } }
+@media print { .tiers, .preview { display: none !important; } }
