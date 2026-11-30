@@ -47,10 +47,34 @@
   function find(id) { return all().filter(function (p) { return p.id === id; })[0]; }
   function toGo(p) { return Math.max(0, p.goal - p.count); }
 
+  // Every project rides its own board. Hand-drawn glyphs on a 40x40 grid, one per kind of project.
+  var ICONS = {
+    wave: '<path d="M3 30c7 0 9-17 20-17 7 0 11 5 9 10-1-3-5-4-7-2-3 3 0 8 5 8h7"/><path d="M3 36h34"/>',
+    bread: '<path d="M6 21c-3-7 4-12 14-12s17 5 14 12v10H6z"/><path d="M14 14l3 5M20 13l3 5M26 14l3 5"/>',
+    heart: '<path d="M20 34C8 25 5 17 9 12c3-4 8-3 11 1 3-4 8-5 11-1 4 5 1 13-11 22z"/><path d="M20 17v8M16 21h8"/>',
+    music: '<circle cx="12" cy="29" r="4"/><circle cx="29" cy="25" r="4"/><path d="M16 29V10l17-4v19M16 16l17-4"/>',
+    ring: '<circle cx="20" cy="20" r="15"/><circle cx="20" cy="20" r="6.5"/><path d="M9.5 9.5l6 6M30.500 9.500l-6 6M9.500 30.500l6-6M30.500 30.500l-6-6"/>',
+    sun: '<circle cx="20" cy="20" r="7"/><path d="M20 4v5M20 31v5M4 20h5M31 20h5M8.500 8.500l3.500 3.500M28 28l3.500 3.500M8.500 31.500L12 28M28 12l3.500-3.500"/>',
+    book: '<path d="M20 11c-4-3-9-3-14-2v21c5-1 10-1 14 2 4-3 9-3 14-2V9c-5-1-10-1-14 2zM20 11v21"/>',
+    bike: '<circle cx="9" cy="26" r="6.500"/><circle cx="31" cy="26" r="6.500"/><path d="M9 26l7-13h9l6 13M16 13l5 13h-12M22 9h5M13 13h5"/>',
+    sprout: '<path d="M20 36V18M20 22c0-7-5-10-13-10 0 8 5 11 13 10zM20 18c0-7 5-11 13-11 0 8-5 12-13 11z"/>',
+    cup: '<path d="M7 14h21v9a9 9 0 01-9 9h-3a9 9 0 01-9-9zM28 17h3a4 4 0 010 8h-3M12 4c-2 2 2 3 0 6M19 4c-2 2 2 3 0 6"/>',
+    kite: '<path d="M22 4l11 12-11 14-9-14zM22 4v26M13 16h20M22 30c-2 3-6 2-8 5-1 2-4 2-6 1"/>',
+    tools: '<path d="M8 33l14-14M26 6a8 8 0 00-7 11l-2 2 4 4 2-2a8 8 0 0011-7l-5 4-4-4z"/><path d="M6 31l3 3"/>',
+  };
+  function board(icon) {
+    return '<svg class="board" viewBox="0 0 80 170" aria-hidden="true"><path class="deck" d="M40 3C60 24 72 62 72 100c0 32-10 56-18 64H26C18 156 8 132 8 100 8 62 20 24 40 3z"/>' +
+      '<g clip-path="url(#bd)"><rect class="band" x="0" y="120" width="80" height="12"/><rect class="band2" x="0" y="136" width="80" height="5"/></g>' +
+      '<path class="stringer" d="M40 8v154"/><circle class="spot" cx="40" cy="76" r="27"/>' +
+      '<g class="glyph" transform="translate(16 52) scale(1.2)">' + (ICONS[icon] || ICONS.wave) + '</g></svg>';
+  }
+  // Small waves first: we are learning as a community.
+  function swell(p) { return p.goal <= 25 ? 'Small wave' : p.goal <= 120 ? 'Good-size wave' : 'Big wave'; }
+
   // The project name is the star: big type on a flat block of color. No motion.
   function poster(p, inner) {
     var stamp = p.status === 'live' ? '<span class="stamp stamp-live">LIVE</span>' : p.status === 'sent' ? '<span class="stamp">SENT</span>' : flag(p);
-    return '<div class="poster c-' + esc(p.color) + '">' + inner + stamp + '</div>';
+    return '<div class="poster c-' + esc(p.color) + '">' + inner + board(p.icon) + stamp + '</div>';
   }
   function meter(p) {
     var pct = Math.min(100, Math.round((p.count / p.goal) * 100));
@@ -73,8 +97,8 @@
   function flag(p) {
     if (p.status !== 'building' || !p.count) return '';
     var d = daysLeft(p);
-    if (toGo(p) <= Math.max(1, p.goal * 0.25)) return '<span class="stamp stamp-live">Almost there</span>';
-    if (d !== null && d <= 7) return '<span class="stamp">Last days</span>';
+    if (toGo(p) <= Math.max(1, p.goal * 0.25)) return '<span class="stamp stamp-flag">Almost there</span>';
+    if (d !== null && d <= 7) return '<span class="stamp stamp-flag">Last days</span>';
     return '';
   }
 
@@ -100,7 +124,7 @@
       '<p>' + esc(p.blurb) + '</p>' +
       meter(p) +
       '<div class="card-foot"><span class="left">' + esc(statusLine(p)) + '</span>' + backBtn(p) + '</div>' +
-      '<p class="by"><span class="dot" aria-hidden="true">' + esc(initials(p.by)) + '</span>Floated by ' + esc(p.by) + '</p>' +
+      '<p class="by"><span class="dot" aria-hidden="true">' + esc(initials(p.by)) + '</span>Floated by ' + esc(p.by) + ' · ' + swell(p) + '</p>' +
       '</div></article>';
   }
 
@@ -158,7 +182,7 @@
   function home() {
     var ps = all();
     var building = ps.filter(function (p) { return p.status === 'building'; })
-      .sort(function (a, b) { return (b.count / b.goal) - (a.count / a.goal); });
+      .sort(function (a, b) { return a.goal - b.goal; });
     var going = ps.filter(function (p) { return p.status === 'live' || p.status === 'sent'; })
       .sort(function (a, b) { return (a.status === 'live' ? 0 : 1) - (b.status === 'live' ? 0 : 1); });
     var pending = ps.filter(function (p) { return p.status === 'pending'; });
@@ -178,7 +202,7 @@
         }).join('') + '</div></section>';
     }
 
-    html += '<section class="sec" aria-labelledby="h-b"><div class="sec-head"><h2 id="h-b">Building</h2><p>Count yourself in. It only happens if enough of us do.</p></div>' +
+    html += '<section class="sec" aria-labelledby="h-b"><div class="sec-head"><h2 id="h-b">Paddling out</h2><p>Small waves first. Count yourself in.</p></div>' +
       (building.length ? '<div class="grid">' + building.map(card).join('') + '</div>'
         : '<p class="empty">Nothing building right now. Float the first one.</p>') + '</section>';
 
@@ -232,14 +256,17 @@
   function floatForm() {
     app.innerHTML = '<a class="back-link" href="#/">&larr; All projects</a>' +
       '<form class="form" id="float" novalidate><h1>Float a project</h1>' +
-      '<div class="card preview" aria-hidden="true"><div class="poster c-kelp"><p class="name" id="pv-name">Your project</p></div>' +
+      '<div class="card preview" aria-hidden="true"><div class="poster c-kelp"><p class="name" id="pv-name">Your project</p><span id="pv-board">' + board('wave') + '</span></div>' +
       '<div class="card-body"><p id="pv-need"><b>Be first.</b> Needs 20 neighbors</p></div></div>' +
       '<p class="hint">Anything you would do if enough neighbors were in. Small is the point: five people on a porch counts. A steward reaches out for a quick chat, then it goes up.</p>' +
       '<label class="f">What is it?<input type="text" name="title" maxlength="70" required placeholder="A tool library on 46th"></label>' +
+      '<fieldset class="icons"><legend>Pick what goes on your board</legend>' + Object.keys(ICONS).map(function (k, i) {
+        return '<label title="' + k + '"><input type="radio" name="icon" value="' + k + '"' + (i ? '' : ' checked') + '><span class="sr">' + k + '</span><svg class="glyph" viewBox="0 0 40 40" aria-hidden="true">' + ICONS[k] + '</svg></label>';
+      }).join('') + '</fieldset>' +
       '<label class="f">Say a little more<textarea name="blurb" maxlength="400" required placeholder="What happens, who it is for, what backing means."></textarea></label>' +
       '<div><div class="sentence"><span>It goes when</span><input type="number" name="goal" min="2" max="5000" required inputmode="numeric" aria-label="How many" placeholder="20">' +
       '<input type="text" name="unit" maxlength="40" required aria-label="Who you need" placeholder="neighbors would come"></div>' +
-      '<p class="hint">Set it at the number that makes it worth doing.</p></div>' +
+      '<p class="hint">Set it at the number that makes it worth doing. Small waves first: a dozen neighbors is a great start.</p></div>' +
       '<label class="f">Count by <small>A date gets people to say yes. A month is plenty.</small><input type="date" name="until" required min="' + today() + '" value="' + plus(30) + '" max="' + plus(120) + '"></label>' +
       '<fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;padding:0">Backers can also</legend>' +
       '<label class="check"><input type="checkbox" name="money">Pledge money. Nothing is charged here, you settle up yourselves.</label>' +
@@ -334,11 +361,11 @@
       if (!d.title || !d.blurb || !d.unit || !d.by || !d.reach) return fail(f, 'Fill in each part, then send it.');
       if (!(goal >= 2 && goal <= 5000)) return fail(f, 'Pick a number of neighbors between 2 and 5000.');
       if (!/^\d{4}-\d\d-\d\d$/.test(d.until) || d.until < today()) return fail(f, 'Pick a day to count by, today or later.');
-      var colors = ['kelp', 'sun', 'poppy', 'ink'];
+      var colors = ['kelp', 'sun', 'poppy', 'ink', 'rose'];
       state.me = { name: d.by, reach: d.reach };
       state.mine.push({
         id: 'm' + Date.now().toString(36), title: d.title, blurb: d.blurb, detail: d.blurb, by: d.by, reach: d.reach,
-        unit: d.unit, goal: goal, until: d.until, count: 0, color: colors[state.mine.length % colors.length], pending: true,
+        unit: d.unit, goal: goal, until: d.until, icon: ICONS[d.icon] ? d.icon : 'wave', count: 0, color: colors[state.mine.length % colors.length], pending: true,
         ways: { money: d.money === 'on', help: d.help === 'on' },
       });
       commit();
@@ -351,8 +378,31 @@
     var f = e.target.form;
     if (!f || f.getAttribute('id') !== 'float') return;
     document.getElementById('pv-name').textContent = f.elements.title.value.trim() || 'Your project';
+    document.getElementById('pv-board').innerHTML = board(f.elements.icon.value);
     document.getElementById('pv-need').innerHTML = '<b>Be first.</b> Needs ' + esc(parseInt(f.elements.goal.value, 10) || 20) + ' ' + esc(f.elements.unit.value.trim() || 'neighbors');
   });
+
+  // The view from the avenues, looking west: stucco houses, the dunes, the Pacific, the sun going into the fog.
+  (function scene() {
+    var W = 1600, paint = ['#f2c4b3', '#bfe0d2', '#f3dc8f', '#b9d3e6', '#f7f5ec', '#e9b7c4', '#cfe3b8'], h = '', x = 0, i = 0;
+    while (x < W) {
+      var w = 58 + (i * 7) % 16, top = 62 + (i * 5) % 10, c = paint[(i * 3) % paint.length], roof = i % 3;
+      h += '<g transform="translate(' + x + ' 0)"><path fill="' + c + '" stroke="#16263a" stroke-width="2" d="' +
+        (roof === 0 ? 'M0 120V' + top + 'h' + w + 'V120z' : roof === 1 ? 'M0 120V' + (top + 8) + 'l' + w / 2 + '-12l' + w / 2 + ' 12V120z'
+          : 'M0 120V' + (top + 6) + 'q' + w / 4 + ' 0 ' + w / 4 + '-8h' + w / 2 + 'q0 8 ' + w / 4 + ' 8V120z') + '"/>' +
+        '<rect x="' + (w / 2 - 13) + '" y="' + (top + 14) + '" width="26" height="12" fill="#f7f5ec" stroke="#16263a" stroke-width="2"/>' +
+        '<rect x="8" y="98" width="' + (w - 28) + '" height="22" fill="#16263a" opacity=".85"/>' +
+        '<rect x="' + (w - 15) + '" y="100" width="8" height="20" fill="#f7f5ec" stroke="#16263a" stroke-width="1.500"/></g>';
+      x += w; i++;
+    }
+    var grass = '';
+    for (var g = 14; g < W; g += 46) grass += '<path d="M' + g + ' 56l-4-9M' + g + ' 56l1-11M' + g + ' 56l5-8" stroke="#2c6a5c" stroke-width="2" stroke-linecap="round"/>';
+    document.getElementById('scene').innerHTML = '<svg viewBox="0 -34 ' + W + ' 154" preserveAspectRatio="xMidYMax slice">' +
+      '<circle cx="960" cy="20" r="27" fill="#efb73a" stroke="#16263a" stroke-width="2"/>' +
+      '<rect y="30" width="' + W + '" height="16" fill="#3e7f8f"/><path d="M0 30h' + W + '" stroke="#16263a" stroke-width="2"/>' +
+      '<rect x="-20" y="16" width="' + (W + 40) + '" height="11" rx="5.500" fill="#fff" opacity=".8"/><rect x="560" y="1" width="360" height="9" rx="4.500" fill="#fff" opacity=".75"/><rect x="990" y="-12" width="300" height="8" rx="4" fill="#fff" opacity=".6"/><rect x="200" y="-6" width="260" height="8" rx="4" fill="#fff" opacity=".5"/>' +
+      '<path d="M0 62V48c120-9 240 5 400-1s260-8 420-1 300 6 420 0 240-5 360 2v14z" fill="#e6d6a6" stroke="#16263a" stroke-width="2"/>' + grass + h + '</svg>';
+  })();
 
   roleBtn.addEventListener('click', function () {
     state.role = state.role === 'steward' ? 'neighbor' : 'steward';

@@ -9,6 +9,10 @@ A neighbor floats a project (surf lessons, a bread subscription, an ocean safety
 - **Introduces neighbors to each other's projects.** Every backing and every shared link shows what else is building.
 - **Highlights what made it.** Sent and live projects stay on the board.
 
+## The look
+
+Outer Sunset, looking west from the avenues: pastel stucco houses, the dunes, the Pacific, the sun going into the fog. Every project rides its own surfboard with a hand-drawn icon (pick one when you float a project; add more in `ICONS` in `app.js`). Small waves come first on the board: we are learning as a community.
+
 ## What the commons taught it
 
 Design choices borrowed from the [Relational Tech commons](https://studio.relationaltechproject.org/library) and the [Outer Sunset commons](https://knowy.org):

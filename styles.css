@@ -97,17 +97,19 @@ h1, h2, h3, p { margin: 0; }
   background: var(--paper); border: 2px solid var(--ink); border-radius: var(--r);
   overflow: hidden;
 }
-.c-sun { --c: var(--sun); --on: var(--ink); }
-.c-kelp { --c: var(--kelp); --on: var(--paper); }
-.c-ink { --c: var(--ink); --on: var(--paper); }
-.c-poppy { --c: #d63f18; --on: #fff; }
+/* Stucco colors off the avenues: every house a different pastel, every title in ink */
+.c-sun { --c: #f3dc8f; --on: var(--ink); }
+.c-kelp { --c: #bfe0d2; --on: var(--ink); }
+.c-ink { --c: #b9d3e6; --on: var(--ink); }
+.c-poppy { --c: #f2c4b3; --on: var(--ink); }
+.c-rose { --c: #e9b7c4; --on: var(--ink); }
 .poster {
   position: relative; background: var(--c); color: var(--on);
   border-bottom: 2px solid var(--ink);
   padding: 20px 16px 22px; min-height: 132px;
   display: flex; align-items: flex-end;
 }
-.name { font: 400 clamp(29px, 7.6vw, 34px)/1.08 var(--display); letter-spacing: .005em; text-wrap: balance; }
+.name { font: 400 clamp(27px, 7.2vw, 31px)/1.08 var(--display); letter-spacing: .005em; text-wrap: balance; }
 h1.name { font-size: clamp(34px, 8.5vw, 52px); }
 .name a { color: inherit; text-decoration: none; }
 .name a::after { content: ''; position: absolute; inset: 0; z-index: 1; }
@@ -120,7 +122,8 @@ h1.name { font-size: clamp(34px, 8.5vw, 52px); }
   padding: 6px 10px 4px; transform: rotate(5deg);
   box-shadow: 2px 2px 0 var(--ink);
 }
-.stamp-live { background: var(--sun); }
+.stamp-live { background: var(--poppy); color: #fff; }
+.stamp-flag { background: var(--ink); color: var(--paper); }
 .poster:has(.stamp) { padding-top: 50px; }
 .meter { display: grid; gap: 6px; }
 .bar { height: 14px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; overflow: hidden; }
@@ -263,7 +266,7 @@ dialog::backdrop { background: rgba(22, 38, 58, .55); }
 .preview { max-width: 340px; }
 .preview .poster { min-height: 96px; padding: 16px 14px; }
 .preview .name { font-size: 26px; overflow-wrap: anywhere; }
-.name { overflow-wrap: anywhere; }
+.name { overflow-wrap: break-word; }
 @media (max-width: 639px) {
   .poster { min-height: 108px; padding: 16px 14px 18px; }
   .card-body { padding: 12px 14px 14px; gap: 10px; }
@@ -272,3 +275,40 @@ dialog::backdrop { background: rgba(22, 38, 58, .55); }
 }
 @media (prefers-reduced-motion: reduce) { .tier { transition: none; } }
 @media print { .tiers, .preview { display: none !important; } }
+
+/* Boards: every project rides its own */
+.poster { gap: 10px; justify-content: space-between; overflow: hidden; }
+.poster .name { flex: 1; min-width: 0; }
+.board { flex: none; height: 158px; width: auto; transform: rotate(8deg); margin: -8px 2px -44px 0; filter: drop-shadow(3px 3px 0 var(--ink)); }
+h1.name ~ .board { height: 190px; }
+.deck { fill: var(--paper); stroke: var(--ink); stroke-width: 2.5; }
+.band { fill: var(--poppy); } .band2 { fill: var(--ink); }
+.stringer { stroke: var(--ink); stroke-width: 1; opacity: .3; }
+.spot { fill: #fff; stroke: var(--ink); stroke-width: 2; }
+.glyph * { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.stamp { right: auto; left: 12px; transform: rotate(-4deg); }
+.bar i { background: var(--kelp); }
+.mini i { background: var(--c); border: 1.5px solid var(--ink); }
+#pv-board { display: contents; }
+.preview .board { height: 130px; margin-bottom: -40px; }
+
+/* Icon picker */
+.icons { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.icons legend { font-weight: 600; padding: 0 0 8px; }
+.icons label { display: grid; place-items: center; aspect-ratio: 1; min-height: 48px; background: #fff; border: 2px solid var(--ink); border-radius: var(--r); cursor: pointer; }
+.icons svg { width: 30px; height: 30px; }
+.icons input { position: absolute; opacity: 0; }
+.icons label:has(input:checked) { background: var(--sun); box-shadow: 3px 3px 0 var(--ink); }
+.icons label:has(input:focus-visible) { outline: 3px solid var(--poppy); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The view west from the avenues */
+#scene { height: 124px; border-bottom: 2px solid var(--ink); margin-bottom: 10px; overflow: hidden; }
+#scene svg { display: block; width: 100%; height: 100%; }
+@media (max-width: 639px) { #scene { height: 92px; } .board { height: 146px; } h1.name ~ .board { height: 160px; } }
+@media print { #scene { display: none; } .board { filter: none; } }
+/* Titles size to their own card, so a long word never breaks beside the board */
+.poster { container-type: inline-size; }
+h3.name, .preview .name { font-size: clamp(21px, 7.6cqw, 31px); }
+h1.name { font-size: clamp(26px, 8.6cqw, 46px); }
+main:focus, main:focus-visible { outline: none; }
