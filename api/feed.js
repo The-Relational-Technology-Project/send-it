@@ -7,24 +7,23 @@ const SB = require('../config.js');
 
 const WAYS = { ticket: 'Buy a ticket', money: 'Chip in', help: 'Lend a hand', gear: 'Lend gear or a space', word: 'Spread the word' };
 
+// One project, in the spec's Dream shape (schema/dream.json in the neighborhood-api repo).
 function item(p, base, now, kind) {
-  const out = {
+  const made = kind === 'plan';
+  return {
     id: kind + '_sendit_' + p.id,
     name: p.title,
     description: p.detail || p.blurb,
-    summary: p.blurb,
     category: ['send-it', 'neighbor-project'],
-    status: kind === 'plan' ? (p.live ? 'live' : 'sent') : 'gathering',
-    seeking: { goal: p.goal, unit: p.unit, by: p.until || null },
+    status: made ? (p.live ? 'happening' : 'in_motion') : 'gathering',
+    dreamer: { name: String(p.by || 'a neighbor').split(' ')[0] },
+    seeking: { summary: p.goal + ' ' + p.unit, goal: p.goal, unit: p.unit, by: p.until || null, backed: p.count || 0 },
     ways_in: ['Count me in'].concat((p.ways || []).map((k) => WAYS[k]).filter(Boolean), p.wayCustom ? [p.wayCustom] : []),
-    organizer: { name: String(p.by || 'a neighbor').split(' ')[0] },
-    opened_at: p.opened_at || null,
+    shared: { date: p.opened_at ? String(p.opened_at).slice(0, 10) : null, at: 'SEND IT!' },
     location: { name: 'Outer Sunset, San Francisco', neighborhood: 'Outer Sunset, San Francisco' },
     url: base + '/#/p/' + encodeURIComponent(p.id),
     source: { publisher: 'send-it', collected_at: now, method: 'api', license: 'CC BY 4.0' },
   };
-  out.seeking.backed = p.count || 0;
-  return out;
 }
 
 module.exports = async (req, res) => {
@@ -35,7 +34,7 @@ module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'public, max-age=120');
   const meta = {
-    api_version: '0.2', publisher: 'send-it', name: 'SEND IT! The Sunset neighborhood kickstarter',
+    api_version: '0.3', publisher: 'send-it', name: 'SEND IT! The Sunset neighborhood kickstarter',
     steward: { name: 'Relational Tech Project', contact: 'hello@relationaltechproject.org' },
     neighborhood: 'Outer Sunset, San Francisco', license: 'CC BY 4.0', timezone: 'America/Los_Angeles', updated_at: now,
     resources: { dreams: base + '/dreams', plans: base + '/plans' },
