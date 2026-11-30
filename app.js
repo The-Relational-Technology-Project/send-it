@@ -62,24 +62,47 @@
     kite: '<path d="M22 4l11 12-11 14-9-14zM22 4v26M13 16h20M22 30c-2 3-6 2-8 5-1 2-4 2-6 1"/>',
     tools: '<path d="M8 33l14-14M26 6a8 8 0 00-7 11l-2 2 4 4 2-2a8 8 0 0011-7l-5 4-4-4z"/><path d="M6 31l3 3"/>',
   };
-  function board(icon) {
-    return '<svg class="board" viewBox="0 0 80 170" aria-hidden="true"><path class="deck" d="M40 3C60 24 72 62 72 100c0 32-10 56-18 64H26C18 156 8 132 8 100 8 62 20 24 40 3z"/>' +
-      '<g clip-path="url(#bd)"><rect class="band" x="0" y="120" width="80" height="12"/><rect class="band2" x="0" y="136" width="80" height="5"/></g>' +
-      '<path class="stringer" d="M40 8v154"/><circle class="spot" cx="40" cy="76" r="27"/>' +
-      '<g class="glyph" transform="translate(16 52) scale(1.2)">' + (ICONS[icon] || ICONS.wave) + '</g></svg>';
+  ICONS.spark = '<path d="M20 4l4 11 11 5-11 5-4 11-4-11-11-5 11-5z"/>'; // stands in while a custom icon is being drawn
+
+  // How neighbors can get in on a project, beyond adding their name. The floater picks which apply.
+  var WAYS = {
+    ticket: ['Buy a ticket', 'Say you would buy one. Nothing is charged here.'],
+    money: ['Chip in', 'Pledge a few dollars to help it start. Nothing is charged here.'],
+    help: ['Lend a hand', 'Offer your time.'],
+    gear: ['Lend gear or a space', 'A board, a garage, a sound system.'],
+    word: ['Spread the word', 'Tell your block. Put up a flyer.'],
+  };
+  function waysOf(p) {
+    var list = (Array.isArray(p.ways) ? p.ways : []).filter(function (k) { return WAYS[k]; }).map(function (k) {
+      return { key: k, label: WAYS[k][0], hint: (p.hints && p.hints[k]) || WAYS[k][1] };
+    });
+    if (p.wayCustom) list.push({ key: 'custom', label: p.wayCustom, hint: 'Added by ' + p.by + '.' });
+    return list;
+  }
+
+  // The board rides a wave, nose down the face, and the project's icon rides the board.
+  function ride(icon) {
+    return '<svg class="ride" viewBox="0 0 320 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">' +
+      '<path class="sea" d="M0 200v-30c52-4 92-14 142-46 42-27 92-38 178-34v110z"/>' +
+      '<path class="foam" d="M0 170c52-4 92-14 142-46 42-27 92-38 178-34"/>' +
+      '<g transform="translate(238 107) rotate(-24)"><path class="fin" d="M38 5l12 15 5-17z"/>' +
+      '<path class="deck" d="M-70 3c24-12 102-14 140-5-34 13-112 16-140 5z"/><path class="stripe" d="M22 7l8-13M34 6l8-13"/></g>' +
+      '<g class="glyph" transform="translate(205 42) rotate(-7 26 52) scale(1.32)">' + (ICONS[icon] || ICONS.wave) + '</g>' +
+      '<path class="sea2" d="M0 200v-14c80 4 170-6 320-40v54z"/>' +
+      '<circle class="spray" cx="300" cy="76" r="3.5"/><circle class="spray" cx="311" cy="64" r="2.5"/><circle class="spray" cx="289" cy="66" r="2"/></svg>';
   }
   // Small waves first: we are learning as a community.
-  function swell(p) { return p.goal <= 25 ? 'Small wave' : p.goal <= 120 ? 'Good-size wave' : 'Big wave'; }
+  function swell(p) { return p.goal <= 25 ? 'small wave' : p.goal <= 120 ? 'good-size wave' : 'big wave'; }
 
-  // The project name is the star: big type on a flat block of color. No motion.
+  // The project name is the star: big type in a patch of sky, with its board on the wave below.
   function poster(p, inner) {
-    var stamp = p.status === 'live' ? '<span class="stamp stamp-live">LIVE</span>' : p.status === 'sent' ? '<span class="stamp">SENT</span>' : flag(p);
-    return '<div class="poster c-' + esc(p.color) + '">' + inner + board(p.icon) + stamp + '</div>';
+    var stamp = p.status === 'live' ? '<span class="stamp stamp-live">Live</span>' : p.status === 'sent' ? '<span class="stamp">Sent</span>' : flag(p);
+    return '<div class="scene c-' + esc(p.color) + '">' + ride(p.icon) + stamp + inner + '</div>';
   }
   function meter(p) {
     var pct = Math.min(100, Math.round((p.count / p.goal) * 100));
-    return '<div class="meter c-' + esc(p.color) + '"><div class="bar" role="img" aria-label="' + p.count + ' of ' + p.goal + '"><i style="width:' + pct + '%"></i></div>' +
-      (p.count ? '<p><b>' + p.count + '</b> of ' + p.goal + ' ' + esc(p.unit) + '</p>' : '<p><b>Be first.</b> Needs ' + p.goal + ' ' + esc(p.unit) + '</p>') + '</div>';
+    return '<div class="meter"><p>' + (p.count ? '<b>' + p.count + '</b> of ' + p.goal + ' ' + esc(p.unit) : '<b>Be first.</b> Needs ' + p.goal + ' ' + esc(p.unit)) + '</p>' +
+      '<div class="bar" role="img" aria-label="' + p.count + ' of ' + p.goal + '"><i style="width:' + pct + '%"></i></div></div>';
   }
 
   function daysLeft(p) {
@@ -120,11 +143,11 @@
   function card(p) {
     return '<article class="card">' +
       poster(p, '<h3 class="name"><a href="#/p/' + esc(p.id) + '">' + esc(p.title) + '</a></h3>') +
-      '<div class="card-body">' +
-      '<p>' + esc(p.blurb) + '</p>' +
+      '<div class="under">' +
       meter(p) +
+      '<p class="blurb">' + esc(p.blurb) + '</p>' +
       '<div class="card-foot"><span class="left">' + esc(statusLine(p)) + '</span>' + backBtn(p) + '</div>' +
-      '<p class="by"><span class="dot" aria-hidden="true">' + esc(initials(p.by)) + '</span>Floated by ' + esc(p.by) + ' · ' + swell(p) + '</p>' +
+      '<p class="by">floated by ' + esc(p.by) + ' · ' + swell(p) + '</p>' +
       '</div></article>';
   }
 
@@ -194,10 +217,12 @@
         '<p>' + (steward ? 'Have a quick chat with them first. Then say yes and it goes up.' : 'A steward will reach out for a quick chat, then it goes up.') + '</p></div><div class="queue">' +
         pending.map(function (p) {
           return '<div class="q"><h3>' + esc(p.title) + '</h3><p>' + esc(p.blurb) + '</p>' +
-            '<p class="by"><span class="dot" aria-hidden="true">' + esc(initials(p.by)) + '</span>' + esc(p.by) + ' needs ' + p.goal + ' ' + esc(p.unit) +
+            (p.iconWish ? '<p class="by">icon request: ' + esc(p.iconWish) + '</p>' : '') +
+            (p.photo ? '<p class="by">photo attached</p>' : '') +
+            '<p class="by">' + esc(p.by) + ' needs ' + p.goal + ' ' + esc(p.unit) +
             (p.reach ? ' · ' + esc(p.reach) : '') + '</p>' +
             (steward ? '<div class="row"><button class="btn btn-go" type="button" data-approve="' + esc(p.id) + '">Yes, put it up</button>' +
-              '<button class="btn btn-plain" type="button" data-pass="' + esc(p.id) + '">Not this one</button></div>' : '') +
+              '<button class="btn" type="button" data-pass="' + esc(p.id) + '">Not this one</button></div>' : '') +
             '</div>';
         }).join('') + '</div></section>';
     }
@@ -209,74 +234,111 @@
     if (going.length) {
       html += '<section class="sec" aria-labelledby="h-s"><div class="sec-head"><h2 id="h-s">Sent</h2><p>Enough neighbors said yes. These are happening.</p></div>' +
         '<div class="grid">' + going.map(function (p) {
-          var extra = steward && p.status === 'sent' ? '<div class="card-body" style="padding-top:0"><button class="btn btn-plain" style="position:relative;z-index:1" type="button" data-live="' + esc(p.id) + '">Mark as live</button></div>' : '';
+          var extra = steward && p.status === 'sent' ? '<div class="under" style="padding-top:0"><button class="btn" style="position:relative;z-index:1" type="button" data-live="' + esc(p.id) + '">Mark as live</button></div>' : '';
           return card(p).replace('</article>', extra + '</article>');
         }).join('') + '</div></section>';
     }
     html += '<section class="sec" id="nearby" hidden></section>';
     app.innerHTML = html;
     nearby();
-    document.title = 'SEND IT! A neighborhood kickstarter for the Sunset';
+    document.title = 'SEND IT! The Sunset neighborhood kickstarter';
   }
 
   function project(id) {
     var p = find(id);
     if (!p) { location.hash = '#/'; return; }
-    var ways = [['', 'Count me in', 'Add your name. This is what moves the number.']];
-    if (p.ways && p.ways.money) ways.push(['money', 'Chip in', 'Pledge a few dollars to help it start. Nothing is charged here.']);
-    if (p.ways && p.ways.help) ways.push(['help', 'Lend a hand', p.helpHint ? p.helpHint.charAt(0).toUpperCase() + p.helpHint.slice(1) + '.' : 'Offer your time or what you have.']);
+    var ways = [{ key: '', label: 'Count me in', hint: 'Add your name. This is what moves the number.' }].concat(waysOf(p));
     var rest = others(p.id, 3);
     var mine = state.backed[p.id];
-    app.innerHTML = '<a class="back-link" href="#/">&larr; All projects</a>' +
-      '<article class="proj"><div class="card">' + poster(p, '<h1 class="name">' + esc(p.title) + '</h1>') +
-      '<div class="card-body">' + stats(p) + meter(p) +
+    var open = p.status !== 'pending' && p.status !== 'missed';
+    app.innerHTML = '<a class="back-link" href="#/">&larr; all projects</a>' +
+      '<div class="hero' + (p.photo ? ' has-photo' : '') + '">' +
+      (p.photo ? '<figure class="photo"><img src="' + esc(p.photo) + '" alt="Photo for ' + esc(p.title) + ', from ' + esc(p.by) + '"></figure>' : '') +
+      poster(p, '<h1 class="name">' + esc(p.title) + '</h1>') + '</div>' +
+      '<article class="proj"><aside class="tally">' + stats(p) + meter(p) +
       (p.status === 'building' ? '<p class="allor"><b>All or nothing.</b> It only happens if ' + p.goal + ' are in' + (p.until ? ' by ' + day(p.until) : '') + '.</p>'
-        : '<p class="left">' + esc(statusLine(p)) + '</p>') + '</div></div>' +
+        : '<p class="left">' + esc(statusLine(p)) + '</p>') +
+      (open ? '<div class="row act">' + backBtn(p) + '<button class="btn" type="button" data-share="' + esc(p.id) + '">Pass it on</button></div>' +
+        '<button class="link printer" type="button" data-print>print a flyer</button>' : '') +
+      '</aside>' +
       '<div class="proj-main">' +
-      '<p class="by"><span class="dot" aria-hidden="true">' + esc(initials(p.by)) + '</span>Floated by ' + esc(p.by) + '</p>' +
+      '<p class="by">floated by ' + esc(p.by) + ' · ' + swell(p) + '</p>' +
       '<p class="detail">' + esc(p.detail || p.blurb) + '</p>' +
       (p.status === 'building' ? '<p class="hint">When it goes, ' + esc(p.by) + ' gets in touch with everyone who is in and you sort out the details together.</p>' : '') +
-      (p.status === 'pending' ? '<p class="note">Not on the board yet.</p>' : p.status === 'missed' ? '' :
-        (mine ? '' : '<div class="tiers"><h2 class="label">Ways in</h2>' + ways.map(function (w) {
-          return '<button class="tier" type="button" data-back="' + esc(p.id) + '" data-way="' + w[0] + '"><b>' + w[1] + '</b><span>' + esc(w[2]) + '</span></button>';
-        }).join('') + '</div>') +
-        (mine ? '<p class="note">You\'re in as ' + esc(mine.name) + (mine.pledge ? ', with $' + esc(mine.pledge) + ' pledged' : '') + (mine.help ? ', and you offered a hand' : '') +
-          '. ' + esc(p.by) + ' will be in touch when it goes. <button class="link" type="button" data-unback="' + esc(p.id) + '">Take my name off</button></p>' : '') +
-        '<div class="row act">' + backBtn(p) + '<button class="btn" type="button" data-share="' + esc(p.id) + '">Pass it on</button>' +
-        '<button class="btn btn-plain" type="button" data-print>Print a flyer</button></div>') +
+      (p.status === 'pending' ? '<p class="note">Not on the board yet.</p>' : !open ? '' :
+        (mine ? '<p class="note">You\'re in as ' + esc(mine.name) + (mine.pledge ? ', with $' + esc(mine.pledge) + ' pledged' : '') +
+          ((mine.ways || []).length ? ', and you offered to ' + esc(mine.ways.join(', ').toLowerCase()) : '') +
+          '. ' + esc(p.by) + ' will be in touch when it goes. <button class="link" type="button" data-unback="' + esc(p.id) + '">Take my name off</button></p>'
+          : '<div class="tiers"><h2 class="label">Ways in</h2>' + ways.map(function (w) {
+            return '<button class="tier" type="button" data-back="' + esc(p.id) + '" data-way="' + esc(w.key) + '"><b>' + esc(w.label) + '</b><span>' + esc(w.hint) + '</span></button>';
+          }).join('') + '</div>')) +
       '<div class="print-only"><p class="flyer-cta">Count yourself in:</p><p class="flyer-url">' + esc(location.host + location.pathname + '#/p/' + p.id) + '</p>' +
       (rest.length ? '<p class="left">Also building in the Sunset</p>' + mini(rest) : '') +
-      '<p class="quiet">SEND IT! A neighborhood kickstarter for the Sunset.</p></div>' +
+      '<p class="quiet">SEND IT! The Sunset neighborhood kickstarter.</p></div>' +
       '</div></article>' +
       (rest.length ? '<section class="sec"><div class="sec-head"><h2>Also building</h2><p>Other things neighbors are trying to get going.</p></div><div class="grid">' +
         rest.map(card).join('') + '</div></section>' : '');
     document.title = p.title + ' · SEND IT!';
   }
 
+  var pendingPhoto = '';
   function floatForm() {
-    app.innerHTML = '<a class="back-link" href="#/">&larr; All projects</a>' +
+    pendingPhoto = '';
+    app.innerHTML = '<a class="back-link" href="#/">&larr; all projects</a>' +
       '<form class="form" id="float" novalidate><h1>Float a project</h1>' +
-      '<div class="card preview" aria-hidden="true"><div class="poster c-kelp"><p class="name" id="pv-name">Your project</p><span id="pv-board">' + board('wave') + '</span></div>' +
-      '<div class="card-body"><p id="pv-need"><b>Be first.</b> Needs 20 neighbors</p></div></div>' +
       '<p class="hint">Anything you would do if enough neighbors were in. Small is the point: five people on a porch counts. A steward reaches out for a quick chat, then it goes up.</p>' +
+      '<div class="preview" aria-hidden="true"><div class="scene c-kelp"><span id="pv-ride">' + ride('wave') + '</span><p class="name" id="pv-name">Your project</p></div>' +
+      '<p id="pv-need" class="meter"><b>Be first.</b> Needs 20 neighbors</p></div>' +
       '<label class="f">What is it?<input type="text" name="title" maxlength="70" required placeholder="A tool library on 46th"></label>' +
-      '<fieldset class="icons"><legend>Pick what goes on your board</legend>' + Object.keys(ICONS).map(function (k, i) {
-        return '<label title="' + k + '"><input type="radio" name="icon" value="' + k + '"' + (i ? '' : ' checked') + '><span class="sr">' + k + '</span><svg class="glyph" viewBox="0 0 40 40" aria-hidden="true">' + ICONS[k] + '</svg></label>';
-      }).join('') + '</fieldset>' +
       '<label class="f">Say a little more<textarea name="blurb" maxlength="400" required placeholder="What happens, who it is for, what backing means."></textarea></label>' +
+      '<fieldset class="icons"><legend>What rides your board?</legend>' + Object.keys(ICONS).filter(function (k) { return k !== 'spark'; }).map(function (k, i) {
+        return '<label title="' + k + '"><input type="radio" name="icon" value="' + k + '"' + (i ? '' : ' checked') + '><span class="sr">' + k + '</span><svg class="glyph" viewBox="0 0 40 40" aria-hidden="true">' + ICONS[k] + '</svg></label>';
+      }).join('') +
+      '<label class="ask"><input type="radio" name="icon" value="ask"><span>Ask for a custom one</span></label></fieldset>' +
+      '<label class="f" id="wish" hidden>What should it be? <small>A steward will have it drawn. A star holds its place until then.</small>' +
+      '<input type="text" name="iconWish" maxlength="80" placeholder="A sourdough starter jar"></label>' +
+      '<label class="f">A photo, if you have one <small>Optional. It leads the project page.</small><input type="file" name="photoFile" accept="image/*"></label>' +
+      '<img id="pv-photo" class="photo-thumb" alt="" hidden>' +
       '<div><div class="sentence"><span>It goes when</span><input type="number" name="goal" min="2" max="5000" required inputmode="numeric" aria-label="How many" placeholder="20">' +
       '<input type="text" name="unit" maxlength="40" required aria-label="Who you need" placeholder="neighbors would come"></div>' +
       '<p class="hint">Set it at the number that makes it worth doing. Small waves first: a dozen neighbors is a great start.</p></div>' +
       '<label class="f">Count by <small>A date gets people to say yes. A month is plenty.</small><input type="date" name="until" required min="' + today() + '" value="' + plus(30) + '" max="' + plus(120) + '"></label>' +
-      '<fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;padding:0">Backers can also</legend>' +
-      '<label class="check"><input type="checkbox" name="money">Pledge money. Nothing is charged here, you settle up yourselves.</label>' +
-      '<label class="check"><input type="checkbox" name="help" checked>Offer a hand</label></fieldset>' +
+      '<fieldset class="chips"><legend>How can neighbors get in on it? <small>Adding their name is always one. Pick the others.</small></legend>' +
+      Object.keys(WAYS).map(function (k) {
+        return '<label><input type="checkbox" name="way_' + k + '"' + (k === 'help' ? ' checked' : '') + '><span>' + WAYS[k][0] + '</span></label>';
+      }).join('') + '</fieldset>' +
+      '<label class="f">Another way, in your words <small>Optional.</small><input type="text" name="wayCustom" maxlength="40" placeholder="Bring a dish"></label>' +
       '<div class="two"><label class="f">Your name<input type="text" name="by" maxlength="40" required autocomplete="name" value="' + esc(state.me.name || '') + '"></label>' +
       '<label class="f">How to reach you<input type="text" name="reach" maxlength="80" required placeholder="Phone or email" value="' + esc(state.me.reach || '') + '"></label></div>' +
       '<p class="err" role="alert" hidden></p>' +
-      '<div class="row"><button class="btn btn-go" type="submit">Send to a steward</button><a class="btn btn-plain" href="#/">Never mind</a></div></form>';
+      '<div class="row"><button class="btn btn-go" type="submit">Send to a steward</button><a class="btn" href="#/">Never mind</a></div></form>';
     document.title = 'Float a project · SEND IT!';
   }
+
+  // Photos stay small enough to live on the device: scaled down in the browser before saving.
+  function shrink(file, max, q, done) {
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () {
+      var k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      done(c.toDataURL('image/jpeg', q));
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); done(''); };
+    img.src = url;
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.name !== 'photoFile') return;
+    var file = t.files && t.files[0], pv = document.getElementById('pv-photo');
+    if (!file) { pendingPhoto = ''; pv.hidden = true; return; }
+    shrink(file, 1100, 0.78, function (data) {
+      if (data.length > 450000) return shrink(file, 800, 0.7, set);
+      set(data);
+    });
+    function set(data) { pendingPhoto = data; pv.src = data; pv.hidden = !data; }
+  });
 
   // ---- Backing ----
   function openBack(id, way) {
@@ -287,16 +349,22 @@
       '<label class="f">Your name<input type="text" name="name" maxlength="40" required autocomplete="name" value="' + esc(state.me.name || '') + '"></label>' +
       '<label class="f">How to reach you <small>Email or phone, so ' + esc(p.by) + ' can tell you when it goes.</small>' +
       '<input type="text" name="reach" maxlength="80" required value="' + esc(state.me.reach || '') + '"></label>' +
-      (p.ways && p.ways.money ? '<label class="f">Chip in, if you want <small>A pledge in dollars. Nothing is charged here.</small><input type="number" name="pledge" min="0" max="10000" inputmode="numeric" placeholder="0"></label>' : '') +
-      (p.ways && p.ways.help ? '<label class="check"><input type="checkbox" name="help">I can lend a hand' + (p.helpHint ? ' (' + esc(p.helpHint) + ')' : '') + '</label>' : '') +
+      (waysOf(p).length ? '<fieldset class="chips"><legend>Also, if you want</legend>' + waysOf(p).map(function (w) {
+        return '<label><input type="checkbox" name="way_' + esc(w.key) + '" value="' + esc(w.label) + '"><span>' + esc(w.label) + '</span></label>';
+      }).join('') + '</fieldset>' : '') +
+      (waysOf(p).some(function (w) { return w.key === 'money'; }) ? '<label class="f" id="pledge" hidden>How much would you chip in? <small>A pledge in dollars. Nothing is charged here.</small><input type="number" name="pledge" min="0" max="10000" inputmode="numeric" placeholder="20"></label>' : '') +
       '<label class="f">A note for ' + esc(p.by) + ' <small>Optional. A question, an idea, who you would bring.</small><textarea name="note" maxlength="300" style="min-height:64px"></textarea></label>' +
       '<p class="err" role="alert" hidden></p>' +
-      '<div class="row"><button class="btn btn-go" type="submit">I\'m in</button><button class="btn btn-plain" type="button" data-close>Not now</button></div>' +
+      '<div class="row"><button class="btn btn-go" type="submit">I\'m in</button><button class="btn" type="button" data-close>Not now</button></div>' +
       '<input type="hidden" name="id" value="' + esc(p.id) + '"></form>';
     dlg.showModal();
-    var f = dlg.querySelector('#back');
-    if (way === 'help' && f.elements.help) f.elements.help.checked = true;
-    if (way === 'money' && f.elements.pledge) f.elements.pledge.placeholder = '20';
+    var f = dlg.querySelector('#back'), box = way && f.elements['way_' + way];
+    if (box) { box.checked = true; syncBack(f); }
+  }
+
+  function syncBack(f) {
+    var row = f.querySelector('#pledge');
+    if (row) row.hidden = !(f.elements.way_money && f.elements.way_money.checked);
   }
 
   function backed(id) {
@@ -307,7 +375,7 @@
       (justSent ? '<h2 class="big" id="dlg-title">SEND IT!</h2><p><strong>You were number ' + p.goal + '.</strong> ' + esc(p.title) + ' is going. ' + esc(p.by) + ' will be in touch.</p>'
         : p.status === 'building' ? '<h2 id="dlg-title">You\'re in.</h2><p><strong>' + toGo(p) + ' more ' + esc(p.unit) + '</strong>' + (p.until ? ' by ' + day(p.until) : '') + ' and it goes. The fastest way there is telling the neighbor you would do it with.</p>'
           : '<h2 id="dlg-title">You\'re in.</h2><p>' + esc(p.by) + ' will be in touch with the details.</p>') +
-      '<div class="row"><button class="btn btn-go" type="button" data-share="' + esc(p.id) + '">Pass it on</button><button class="btn btn-plain" type="button" data-close>Done</button></div>' +
+      '<div class="row"><button class="btn btn-go" type="button" data-share="' + esc(p.id) + '">Pass it on</button><button class="btn" type="button" data-close>Done</button></div>' +
       (rest.length ? '<p class="left" style="margin-top:6px">Your neighbors are also building</p>' + mini(rest) : '') +
       '</div>';
   }
@@ -348,12 +416,13 @@
   document.addEventListener('submit', function (e) {
     var f = e.target, fid = f.getAttribute('id'); // not f.id: the back form has an input named id
     e.preventDefault();
-    var d = Object.fromEntries(new FormData(f).entries());
-    Object.keys(d).forEach(function (k) { d[k] = String(d[k]).trim(); });
+    var d = {};
+    new FormData(f).forEach(function (v, k) { if (typeof v === 'string') d[k] = v.trim(); });
     if (fid === 'back') {
       if (!d.name || !d.reach) return fail(f, 'A name and a way to reach you, so this is a real yes.');
       state.me = { name: d.name, reach: d.reach };
-      state.backed[d.id] = { name: d.name, reach: d.reach, pledge: Number(d.pledge) > 0 ? Math.round(Number(d.pledge)) : 0, help: d.help === 'on', note: d.note || '', at: Date.now() };
+      state.backed[d.id] = { name: d.name, reach: d.reach, pledge: d.way_money && Number(d.pledge) > 0 ? Math.round(Number(d.pledge)) : 0,
+        ways: Object.keys(d).filter(function (k) { return k.indexOf('way_') === 0; }).map(function (k) { return d[k]; }), note: d.note || '', at: Date.now() };
       commit();
       backed(d.id);
     } else if (fid === 'float') {
@@ -365,9 +434,13 @@
       state.me = { name: d.by, reach: d.reach };
       state.mine.push({
         id: 'm' + Date.now().toString(36), title: d.title, blurb: d.blurb, detail: d.blurb, by: d.by, reach: d.reach,
-        unit: d.unit, goal: goal, until: d.until, icon: ICONS[d.icon] ? d.icon : 'wave', count: 0, color: colors[state.mine.length % colors.length], pending: true,
-        ways: { money: d.money === 'on', help: d.help === 'on' },
+        unit: d.unit, goal: goal, until: d.until, count: 0, color: colors[state.mine.length % colors.length], pending: true,
+        icon: d.icon === 'ask' ? 'spark' : ICONS[d.icon] ? d.icon : 'wave', iconWish: d.icon === 'ask' ? d.iconWish || '' : '',
+        ways: Object.keys(WAYS).filter(function (k) { return d['way_' + k] === 'on'; }), wayCustom: d.wayCustom || '',
+        photo: pendingPhoto,
       });
+      if (d.icon === 'ask' && !d.iconWish) { state.mine.pop(); return fail(f, 'Say what the custom icon should be, or pick one above.'); }
+      pendingPhoto = '';
       commit();
       location.hash = '#/';
     }
@@ -376,33 +449,15 @@
   // The float form shows the flyer taking shape as you type.
   document.addEventListener('input', function (e) {
     var f = e.target.form;
-    if (!f || f.getAttribute('id') !== 'float') return;
+    if (!f) return;
+    if (f.getAttribute('id') === 'back') return syncBack(f);
+    if (f.getAttribute('id') !== 'float') return;
+    var ask = f.elements.icon.value === 'ask';
+    document.getElementById('wish').hidden = !ask;
     document.getElementById('pv-name').textContent = f.elements.title.value.trim() || 'Your project';
-    document.getElementById('pv-board').innerHTML = board(f.elements.icon.value);
+    document.getElementById('pv-ride').innerHTML = ride(ask ? 'spark' : f.elements.icon.value);
     document.getElementById('pv-need').innerHTML = '<b>Be first.</b> Needs ' + esc(parseInt(f.elements.goal.value, 10) || 20) + ' ' + esc(f.elements.unit.value.trim() || 'neighbors');
   });
-
-  // The view from the avenues, looking west: stucco houses, the dunes, the Pacific, the sun going into the fog.
-  (function scene() {
-    var W = 1600, paint = ['#f2c4b3', '#bfe0d2', '#f3dc8f', '#b9d3e6', '#f7f5ec', '#e9b7c4', '#cfe3b8'], h = '', x = 0, i = 0;
-    while (x < W) {
-      var w = 58 + (i * 7) % 16, top = 62 + (i * 5) % 10, c = paint[(i * 3) % paint.length], roof = i % 3;
-      h += '<g transform="translate(' + x + ' 0)"><path fill="' + c + '" stroke="#16263a" stroke-width="2" d="' +
-        (roof === 0 ? 'M0 120V' + top + 'h' + w + 'V120z' : roof === 1 ? 'M0 120V' + (top + 8) + 'l' + w / 2 + '-12l' + w / 2 + ' 12V120z'
-          : 'M0 120V' + (top + 6) + 'q' + w / 4 + ' 0 ' + w / 4 + '-8h' + w / 2 + 'q0 8 ' + w / 4 + ' 8V120z') + '"/>' +
-        '<rect x="' + (w / 2 - 13) + '" y="' + (top + 14) + '" width="26" height="12" fill="#f7f5ec" stroke="#16263a" stroke-width="2"/>' +
-        '<rect x="8" y="98" width="' + (w - 28) + '" height="22" fill="#16263a" opacity=".85"/>' +
-        '<rect x="' + (w - 15) + '" y="100" width="8" height="20" fill="#f7f5ec" stroke="#16263a" stroke-width="1.500"/></g>';
-      x += w; i++;
-    }
-    var grass = '';
-    for (var g = 14; g < W; g += 46) grass += '<path d="M' + g + ' 56l-4-9M' + g + ' 56l1-11M' + g + ' 56l5-8" stroke="#2c6a5c" stroke-width="2" stroke-linecap="round"/>';
-    document.getElementById('scene').innerHTML = '<svg viewBox="0 -34 ' + W + ' 154" preserveAspectRatio="xMidYMax slice">' +
-      '<circle cx="960" cy="20" r="27" fill="#efb73a" stroke="#16263a" stroke-width="2"/>' +
-      '<rect y="30" width="' + W + '" height="16" fill="#3e7f8f"/><path d="M0 30h' + W + '" stroke="#16263a" stroke-width="2"/>' +
-      '<rect x="-20" y="16" width="' + (W + 40) + '" height="11" rx="5.500" fill="#fff" opacity=".8"/><rect x="560" y="1" width="360" height="9" rx="4.500" fill="#fff" opacity=".75"/><rect x="990" y="-12" width="300" height="8" rx="4" fill="#fff" opacity=".6"/><rect x="200" y="-6" width="260" height="8" rx="4" fill="#fff" opacity=".5"/>' +
-      '<path d="M0 62V48c120-9 240 5 400-1s260-8 420-1 300 6 420 0 240-5 360 2v14z" fill="#e6d6a6" stroke="#16263a" stroke-width="2"/>' + grass + h + '</svg>';
-  })();
 
   roleBtn.addEventListener('click', function () {
     state.role = state.role === 'steward' ? 'neighbor' : 'steward';

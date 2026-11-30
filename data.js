@@ -1,4 +1,5 @@
 // Seed projects. These are samples: ideas floated to show how the board works.
+// ways: how neighbors can get in on it beyond adding their name (see WAYS in app.js). photo: optional.
 // A project needs: who floats it, who it needs (unit), how many (goal), and a day to count (until).
 // A window beats rolling: a date is what gets neighbors to say yes.
 window.SEED = [
@@ -8,7 +9,7 @@ window.SEED = [
     blurb: 'A weekly loaf baked in the neighborhood and dropped on your step by bike.',
     detail: 'One baker, one oven, one route. With 100 subscribers the numbers work: a fresh loaf every week, delivered by bike before dinner. Backing now means you would subscribe if it starts. No card needed yet.',
     by: 'Josh', unit: 'future subscribers', goal: 100, count: 64, color: 'poppy', icon: 'bread', until: '2027-01-31',
-    ways: { money: false, help: true }, helpHint: 'ride a delivery route',
+    ways: ['help', 'word'], hints: { help: 'Ride a delivery route.' },
   },
   {
     id: 'surf',
@@ -16,7 +17,7 @@ window.SEED = [
     blurb: 'Four mornings at Ocean Beach for neighbors who always meant to learn.',
     detail: 'A small group, patient teaching, and a lineup full of people from your own blocks. Twelve neighbors makes a session worth running. Boards and suits sorted out together once we know who is in.',
     by: 'Josh', unit: 'neighbors who would sign up', goal: 12, count: 9, color: 'kelp', icon: 'wave', until: '2026-12-20',
-    ways: { money: true, help: true }, helpHint: 'lend a board or a wetsuit',
+    ways: ['money', 'gear', 'help'], hints: { gear: 'A board or a wetsuit.' },
   },
   {
     id: 'doctor',
@@ -24,7 +25,7 @@ window.SEED = [
     blurb: 'Enough households, and we can go recruit a primary care doctor who practices here.',
     detail: 'Finding a primary care doctor is hard. A list of 250 households who would join a practice in the Sunset is something real to bring to a doctor, a clinic, or a landlord with an empty storefront. This one is a long paddle, so it runs until the Sunset Wave on March 20, when every block is out front anyway. Backing means: yes, we would be patients.',
     by: 'Josh', unit: 'households who would join', goal: 250, count: 41, color: 'rose', icon: 'heart', until: '2027-03-20',
-    ways: { money: true, help: true }, helpHint: 'help with outreach, or you work in health care',
+    ways: ['money', 'help', 'word'], hints: { help: 'Help with outreach, or you work in health care.' },
   },
   {
     id: 'concert',
@@ -32,7 +33,7 @@ window.SEED = [
     blurb: 'Local bands, one night, walking distance. It happens if 100 of us would come.',
     detail: 'A hundred neighbors who would come is enough to book a room and pay the bands fairly. Backing means you would buy a ticket.',
     by: 'Josh', unit: 'people who would come', goal: 100, count: 104, color: 'ink', icon: 'music',
-    ways: { money: true, help: true }, helpHint: 'run the door, lend sound gear',
+    ways: ['ticket', 'help', 'gear'], hints: { help: 'Run the door.', gear: 'Sound gear, or a room.' },
   },
   {
     id: 'ocean',
@@ -40,6 +41,6 @@ window.SEED = [
     blurb: 'A free morning course on rip currents, sneaker waves, and kids at Ocean Beach.',
     detail: 'Ocean Beach is beautiful and it is not gentle. A free course for local parents, taught on the sand, well clear of the plover area. Twenty parents said yes, so it is on.',
     by: 'Josh', unit: 'interested parents', goal: 20, count: 23, color: 'sun', icon: 'ring', live: true,
-    ways: { money: false, help: true }, helpHint: 'you are a lifeguard or a surfer who knows this water',
+    ways: ['help', 'word'], hints: { help: 'You are a lifeguard or a surfer who knows this water.' },
   },
 ];

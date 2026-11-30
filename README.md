@@ -1,6 +1,6 @@
 # SEND IT!
 
-A neighborhood kickstarter for the Sunset in San Francisco and the neighborhoods next door.
+The Sunset neighborhood kickstarter, for the Sunset in San Francisco and the neighborhoods next door.
 
 A neighbor floats a project (surf lessons, a bread subscription, an ocean safety course for parents, recruiting a neighborhood doctor) and sets the number of neighbors it takes to make it worth doing. Neighbors count themselves in. When the number is reached, it goes. SEND IT!
 
@@ -11,7 +11,12 @@ A neighbor floats a project (surf lessons, a bread subscription, an ocean safety
 
 ## The look
 
-Outer Sunset, looking west from the avenues: pastel stucco houses, the dunes, the Pacific, the sun going into the fog. Every project rides its own surfboard with a hand-drawn icon (pick one when you float a project; add more in `ICONS` in `app.js`). Small waves come first on the board: we are learning as a community.
+Dusk over the avenues: a peach fade at the top, stucco pastels, no boxes. Every project is a patch of sky with its name painted in it and its own board riding a wave, with a hand-drawn icon riding the board. Type is a mix on purpose: block letters for the mark and the numbers, a 70s shop-window face for project names, a typewriter for the small print.
+
+- **Icons:** pick one when you float a project, or ask for a custom one and a steward has it drawn. Add more in `ICONS` in `app.js`.
+- **Ways in:** whoever floats a project picks how neighbors can get in on it (buy a ticket, chip in, lend a hand, lend gear or a space, spread the word, or their own words).
+- **Photos:** optional. When there is one, it leads the project page.
+- **Small waves first:** the board lists the smallest goals first. We are learning as a community.
 
 ## What the commons taught it
 
