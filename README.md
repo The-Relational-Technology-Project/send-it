@@ -9,6 +9,18 @@ A neighbor floats a project (surf lessons, a bread subscription, an ocean safety
 - **Introduces neighbors to each other's projects.** Every backing and every shared link shows what else is building.
 - **Highlights what made it.** Sent and live projects stay on the board.
 
+## What the commons taught it
+
+Design choices borrowed from the [Relational Tech commons](https://studio.relationaltechproject.org/library) and the [Outer Sunset commons](https://knowy.org):
+
+- **A window, not rolling.** Every project has a day to count by. Organizers of gathering funds found a date is what gets people to say yes.
+- **A conversation before the yes.** A steward talks with each neighbor who floats a project before it goes up.
+- **Small is the point.** The form says so. Five people on a porch counts.
+- **A paper door.** Every project page prints as a flyer that also lists what else is building.
+- **Contact stays private.** Only the neighbor who floated it sees who is in (from the Sunset Wave host map).
+- **No discouraging zeros.** A new project says "Be first" instead of "0 of 20".
+- **Point off-screen.** "Out and about" reads upcoming events live from the Outer Sunset commons, credited to each source.
+
 ## Status
 
 First build: the core loop on sample data. Backing, floating a project, and the steward's yes all work, saved in the browser only (`localStorage`). No money moves. Next steps, in rough order: a shared backend so counts are real, steward sign-in, a note to backers when a project sends, live events from the [Outer Sunset commons](https://knowy.org).

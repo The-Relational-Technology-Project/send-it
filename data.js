@@ -1,28 +1,29 @@
 // Seed projects. These are samples: ideas floated to show how the board works.
-// A project needs: who floats it, who it needs (unit), and how many (goal).
+// A project needs: who floats it, who it needs (unit), how many (goal), and a day to count (until).
+// A window beats rolling: a date is what gets neighbors to say yes.
 window.SEED = [
   {
     id: 'bread',
     title: 'Sunset bread, delivered to your door',
     blurb: 'A weekly loaf baked in the neighborhood and dropped on your step by bike.',
     detail: 'One baker, one oven, one route. With 100 subscribers the numbers work: a fresh loaf every week, delivered by bike before dinner. Backing now means you would subscribe if it starts. No card needed yet.',
-    by: 'Josh', unit: 'future subscribers', goal: 100, count: 64, color: 'sun',
+    by: 'Josh', unit: 'future subscribers', goal: 100, count: 64, color: 'sun', until: '2027-01-31',
     ways: { money: false, help: true }, helpHint: 'ride a delivery route',
   },
   {
     id: 'surf',
-    title: 'Surf lessons for grown-up beginners',
+    title: 'Surf lessons for grown-ups',
     blurb: 'Four mornings at Ocean Beach for neighbors who always meant to learn.',
     detail: 'A small group, patient teaching, and a lineup full of people from your own blocks. Twelve neighbors makes a session worth running. Boards and suits sorted out together once we know who is in.',
-    by: 'Josh', unit: 'neighbors who would sign up', goal: 12, count: 9, color: 'kelp',
+    by: 'Josh', unit: 'neighbors who would sign up', goal: 12, count: 9, color: 'kelp', until: '2026-12-20',
     ways: { money: true, help: true }, helpHint: 'lend a board or a wetsuit',
   },
   {
     id: 'doctor',
     title: 'A doctor for the neighborhood',
     blurb: 'Enough households, and we can go recruit a primary care doctor who practices here.',
-    detail: 'Finding a primary care doctor is hard. A list of 250 households who would join a practice in the Sunset is something real to bring to a doctor, a clinic, or a landlord with an empty storefront. This one is a long paddle. Backing means: yes, we would be patients.',
-    by: 'Josh', unit: 'households who would join', goal: 250, count: 41, color: 'ink',
+    detail: 'Finding a primary care doctor is hard. A list of 250 households who would join a practice in the Sunset is something real to bring to a doctor, a clinic, or a landlord with an empty storefront. This one is a long paddle, so it runs until the Sunset Wave on March 20, when every block is out front anyway. Backing means: yes, we would be patients.',
+    by: 'Josh', unit: 'households who would join', goal: 250, count: 41, color: 'ink', until: '2027-03-20',
     ways: { money: true, help: true }, helpHint: 'help with outreach, or you work in health care',
   },
   {
