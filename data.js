@@ -1,0 +1,44 @@
+// Seed projects. These are samples: ideas floated to show how the board works.
+// A project needs: who floats it, who it needs (unit), and how many (goal).
+window.SEED = [
+  {
+    id: 'bread',
+    title: 'Sunset bread, delivered to your door',
+    blurb: 'A weekly loaf baked in the neighborhood and dropped on your step by bike.',
+    detail: 'One baker, one oven, one route. With 100 subscribers the numbers work: a fresh loaf every week, delivered by bike before dinner. Backing now means you would subscribe if it starts. No card needed yet.',
+    by: 'Josh', unit: 'future subscribers', goal: 100, count: 64, color: 'sun',
+    ways: { money: false, help: true }, helpHint: 'ride a delivery route',
+  },
+  {
+    id: 'surf',
+    title: 'Surf lessons for grown-up beginners',
+    blurb: 'Four mornings at Ocean Beach for neighbors who always meant to learn.',
+    detail: 'A small group, patient teaching, and a lineup full of people from your own blocks. Twelve neighbors makes a session worth running. Boards and suits sorted out together once we know who is in.',
+    by: 'Josh', unit: 'neighbors who would sign up', goal: 12, count: 9, color: 'kelp',
+    ways: { money: true, help: true }, helpHint: 'lend a board or a wetsuit',
+  },
+  {
+    id: 'doctor',
+    title: 'A doctor for the neighborhood',
+    blurb: 'Enough households, and we can go recruit a primary care doctor who practices here.',
+    detail: 'Finding a primary care doctor is hard. A list of 250 households who would join a practice in the Sunset is something real to bring to a doctor, a clinic, or a landlord with an empty storefront. This one is a long paddle. Backing means: yes, we would be patients.',
+    by: 'Josh', unit: 'households who would join', goal: 250, count: 41, color: 'ink',
+    ways: { money: true, help: true }, helpHint: 'help with outreach, or you work in health care',
+  },
+  {
+    id: 'concert',
+    title: 'A neighborhood concert',
+    blurb: 'Local bands, one night, walking distance. It happens if 100 of us would come.',
+    detail: 'A hundred neighbors who would come is enough to book a room and pay the bands fairly. Backing means you would buy a ticket.',
+    by: 'Josh', unit: 'people who would come', goal: 100, count: 104, color: 'poppy',
+    ways: { money: true, help: true }, helpHint: 'run the door, lend sound gear',
+  },
+  {
+    id: 'ocean',
+    title: 'Ocean safety for parents, on the dunes',
+    blurb: 'A free morning course on rip currents, sneaker waves, and kids at Ocean Beach.',
+    detail: 'Ocean Beach is beautiful and it is not gentle. A free course for local parents, taught on the sand, well clear of the plover area. Twenty parents said yes, so it is on.',
+    by: 'Josh', unit: 'interested parents', goal: 20, count: 23, color: 'kelp', live: true,
+    ways: { money: false, help: true }, helpHint: 'you are a lifeguard or a surfer who knows this water',
+  },
+];
