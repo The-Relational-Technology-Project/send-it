@@ -83,7 +83,7 @@ create or replace function make_slug(title text) returns text
 language plpgsql security definer set search_path = public as $$
 declare base text := trim(both '-' from left(regexp_replace(lower(title), '[^a-z0-9]+', '-', 'g'), 40)); s text; n int := 1;
 begin
-  if base = '' or base = any (array['float','gift','dreams','plans','meta','api','p','unsubscribe','steward','about','og','index','fonts']) then base := 'project-' || base; end if;
+  if base = '' or base = any (array['float','gift','dreams','plans','meta','api','p','unsubscribe','steward','about','contact','og','index','fonts']) then base := 'project-' || base; end if;
   s := base;
   while exists (select 1 from projects where slug = s) loop n := n + 1; s := base || '-' || n; end loop;
   return s;
@@ -245,6 +245,22 @@ values ('photos', 'photos', true, 600000, array['image/jpeg'])
 on conflict (id) do update set public = true, file_size_limit = 600000, allowed_mime_types = array['image/jpeg'];
 drop policy if exists "anyone can add a photo" on storage.objects;
 create policy "anyone can add a photo" on storage.objects for insert to anon, authenticated with check (bucket_id = 'photos');
+
+-- The contact page. A message waits in the outbox and send-notes mails it to the steward.
+alter table outbox add column if not exists payload jsonb;
+create or replace function contact(p_name text, p_reach text, p_message text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if char_length(trim(coalesce(p_name, ''))) = 0 or char_length(trim(coalesce(p_reach, ''))) = 0 or char_length(trim(coalesce(p_message, ''))) = 0 then
+    raise exception 'Your name, how to reach you, and a few words.';
+  end if;
+  if (select count(*) from outbox where kind = 'contact' and created_at > now() - interval '1 hour') >= 15 then
+    raise exception 'Lots of messages just now. Try again in a little while.';
+  end if;
+  insert into outbox (kind, payload) values ('contact', jsonb_build_object('name', left(trim(p_name), 60), 'reach', left(trim(p_reach), 80), 'message', left(trim(p_message), 2000)));
+  return true;
+end $$;
+grant execute on function contact(text, text, text) to anon, authenticated;
 
 -- Every five minutes, nudge the send-notes function to work through the outbox.
 create extension if not exists pg_cron;

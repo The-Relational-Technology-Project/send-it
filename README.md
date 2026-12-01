@@ -16,7 +16,6 @@ Dusk over the avenues: a peach fade at the top, stucco pastels, no boxes. Every 
 - **Icons:** pick one when you float a project, or ask for a custom one and a steward has it drawn. Add more in `icons.js`.
 - **Ways in:** whoever floats a project picks how neighbors can get in on it (buy a ticket, chip in, lend a hand, lend gear or a space, spread the word, or their own words).
 - **Photos:** optional. When there is one, it leads the project page.
-- **Small waves first:** the board lists the smallest goals first. We are learning as a community.
 
 ## Wired to the neighborhood commons
 
@@ -34,7 +33,6 @@ Design choices borrowed from the [Relational Tech commons](https://studio.relati
 - **A paper door.** Every project page prints as a flyer that also lists what else is building.
 - **Contact stays private.** Only the neighbor who floated it sees who is in (from the Sunset Wave host map).
 - **No discouraging zeros.** A new project says "Be first" instead of "0 of 20".
-- **Point off-screen.** "Out and about" reads upcoming events live from the Outer Sunset commons, credited to each source.
 
 ## Status
 
@@ -48,6 +46,8 @@ In production. The board lives in a small Supabase project; the site is static f
 - **Every project has its own address** (`/bread`), and sharing it shows a preview card with the project's name, icon and where it stands. `api/page.js` adds the preview tags; `api/og.js` draws the picture.
 - **The list.** When a neighbor counts themselves in they can tick "Tell me when neighbors float something new". Opt in only, one click out (`/unsubscribe`).
 - **"It's going" notes.** When a project reaches its number, everyone in it who gave an email hears, and sees what else is building. Whoever floated it gets the list of who is in. `supabase/functions/send-notes` sends these through Resend; it does nothing until the `RESEND_API_KEY` and `NOTES_FROM` secrets are set on the Supabase project.
+
+- **About and Contact** live in the menu. A contact message is mailed to the steward (the `CONTACT_TO` secret).
 
 Not built yet: the note to the list when something new is floated, seasonal sets, and more languages.
 

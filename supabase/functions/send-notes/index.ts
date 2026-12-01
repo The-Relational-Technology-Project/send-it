@@ -1,6 +1,7 @@
 // Works through the outbox: the notes SEND IT! owes neighbors.
 //   sent: a project reached its number. Everyone who is in (and gave an email) hears it is going,
 //         and sees what else is building. Whoever floated it gets the list of who is in.
+//   contact: a message from the contact page, mailed to the steward (CONTACT_TO).
 // Sends through Resend. Until RESEND_API_KEY and NOTES_FROM are set as secrets, it does nothing
 // and leaves the outbox alone. A note more than three days late is dropped, not sent stale.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
@@ -17,11 +18,11 @@ const wrap = (body: string) =>
   `<div style="font-family:Georgia,serif;font-size:17px;line-height:1.5;color:#1b2b3c;max-width:520px">${body}` +
   `<p style="font-size:14px;color:#55647a;margin-top:28px">SEND IT! The Sunset neighborhood kickstarter. <a href="${SITE}" style="color:#55647a">${bare(SITE)}</a></p></div>`;
 
-async function send(to: string, subject: string, html: string): Promise<boolean> {
+async function send(to: string, subject: string, html: string, replyTo?: string): Promise<boolean> {
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ from: FROM, to: [to], subject, html }),
+    body: JSON.stringify({ from: FROM, to: [to], subject, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
   });
   if (!r.ok) console.error("resend", r.status, await r.text());
   return r.ok;
@@ -64,18 +65,26 @@ async function sentNote(projectId: string): Promise<string> {
   return `${ok} of ${tried} sent`;
 }
 
+async function contactNote(m: Record<string, string>): Promise<string> {
+  const to = Deno.env.get("CONTACT_TO") ?? "";
+  if (!to) return "no CONTACT_TO set";
+  const isEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m.reach ?? "");
+  const html = wrap(`<p><b>${esc(m.name)}</b> (${esc(m.reach)}) wrote from the contact page:</p><p style="white-space:pre-wrap">${esc(m.message)}</p>`);
+  return (await send(to, `SEND IT! message from ${m.name}`, html, isEmail ? m.reach : undefined)) ? "sent" : "failed";
+}
+
 Deno.serve(async () => {
   if (!KEY || !FROM) return Response.json({ configured: false });
   const now = () => new Date().toISOString();
   const cutoff = new Date(Date.now() - 3 * 864e5).toISOString();
-  await db.from("outbox").update({ done_at: now(), result: "too late to send" }).is("done_at", null).lt("created_at", cutoff);
+  await db.from("outbox").update({ done_at: now(), result: "too late to send" }).is("done_at", null).eq("kind", "sent").lt("created_at", cutoff);
   const { data: due } = await db.from("outbox").select("*").is("done_at", null).order("id").limit(10);
   const out: string[] = [];
   for (const row of due ?? []) {
     // Claim it first, so two runs never send the same note twice.
     const { data: mine } = await db.from("outbox").update({ done_at: now(), result: "sending" }).eq("id", row.id).is("done_at", null).select();
     if (!mine?.length) continue;
-    const result = row.kind === "sent" ? await sentNote(row.project_id) : "unknown kind";
+    const result = row.kind === "sent" ? await sentNote(row.project_id) : row.kind === "contact" ? await contactNote(row.payload ?? {}) : "unknown kind";
     await db.from("outbox").update({ result }).eq("id", row.id);
     out.push(`${row.kind} ${row.project_id}: ${result}`);
   }

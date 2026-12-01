@@ -51,11 +51,11 @@ main:focus, main:focus-visible { outline: none; }
   background: linear-gradient(180deg, var(--poppy) 0 44%, #ef7a3c 44% 58%, var(--sun) 58% 72%, transparent 72%);
 }
 .tag { grid-column: 1 / -1; font: 700 15px/1.3 var(--type); letter-spacing: .02em; }
-.top .btn { grid-area: 1 / 2; }
+.top-act { grid-area: 1 / 2; display: flex; align-items: center; gap: 8px; position: relative; }
 @media (min-width: 760px) {
   .top { grid-template-columns: auto 1fr auto; gap: 24px; padding-top: 30px; padding-bottom: 26px; }
   .tag { grid-area: 1 / 2; font-size: 16px; padding-left: 14px; }
-  .top .btn { grid-area: 1 / 3; }
+  .top-act { grid-area: 1 / 3; }
 }
 
 /* Buttons: soft pills, no hard edges */
@@ -192,7 +192,6 @@ h1.name { font-size: clamp(23px, 6cqw, 50px); max-width: 60%; }
 .mini a:hover b { text-decoration: underline; }
 .mini span { font-size: 14px; color: var(--ink-soft); }
 .mini em { font: 700 14px/1.3 var(--type); font-style: normal; white-space: nowrap; }
-#nearby .mini { max-width: 760px; }
 
 /* Forms */
 .form { display: grid; gap: 20px; max-width: 580px; }
@@ -315,3 +314,25 @@ h1.name { max-width: none; }
 .hero .badge { width: 58px; height: 58px; padding: 10px; }
 #pv-icon { display: contents; }
 @media (min-width: 860px) { .hero .badge { width: 72px; height: 72px; padding: 13px; } .hero .title-row { gap: 18px; max-width: 70%; } }
+
+/* The menu: three lines, three links */
+.menu-btn { width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--ink); background: transparent; cursor: pointer; display: grid; place-content: center; gap: 5px; padding: 0; }
+.menu-btn span { display: block; width: 20px; height: 2px; border-radius: 2px; background: var(--ink); }
+.menu-btn[aria-expanded=true] { background: var(--ink); } .menu-btn[aria-expanded=true] span { background: var(--paper); }
+.menu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 5; min-width: 210px; background: var(--paper); border-radius: 20px; padding: 8px; box-shadow: 0 18px 44px rgba(27, 43, 60, .22); display: grid; }
+.menu[hidden] { display: none; }
+.menu a, .menu button { display: flex; align-items: center; min-height: 48px; padding: 0 14px; border-radius: 14px; font: 700 17px/1.2 var(--body); color: var(--ink); text-decoration: none; background: none; border: 0; text-align: left; cursor: pointer; }
+.menu a:hover, .menu button:hover { background: var(--fog); }
+.menu button { font-weight: 400; color: var(--ink-soft); font-size: 15px; border-top: 1.5px dotted var(--hair); border-radius: 0 0 14px 14px; margin-top: 4px; }
+.page { display: grid; gap: 16px; max-width: 640px; }
+.page h1 { font: 400 clamp(30px, 7vw, 40px)/1.08 var(--title); }
+.page p { font-size: 18px; line-height: 1.55; }
+.sec:first-child { padding-top: 4px; }
+@media (max-width: 639px) { .top .btn { min-height: 44px; } .menu-btn { width: 44px; height: 44px; } }
+
+/* Small phones: the mark stays on one line, the button says less */
+.mark-word { white-space: nowrap; }
+@media (max-width: 480px) {
+  .wide { display: none; }
+  .mark-word, .mark-sun { font-size: clamp(30px, 8.6vw, 40px); }
+}

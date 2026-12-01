@@ -21,17 +21,20 @@
 <header class="top">
   <a class="mark" href="/" aria-label="SEND IT! home"><span class="mark-sun" aria-hidden="true"></span><span class="mark-word">SEND IT!</span></a>
   <p class="tag">the sunset neighborhood kickstarter</p>
-  <a class="btn btn-ink" href="/float">Float a project</a>
+  <div class="top-act">
+    <a class="btn btn-ink" href="/float" aria-label="Float a project">Float<span class="wide"> a project</span></a>
+    <button class="menu-btn" id="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
+    <nav class="menu" id="menu" hidden>
+      <a href="/">Projects</a>
+      <a href="/about">About</a>
+      <a href="/contact">Contact</a>
+      <button id="role" type="button"></button>
+    </nav>
+  </div>
 </header>
 <main id="app" tabindex="-1"></main>
 <footer class="foot">
-  <p><strong>Josh keeps this board.</strong> A steward talks with each neighbor who floats a project before it goes up. <a href="mailto:josh@relationaltechproject.org">Say hi</a>.</p>
-  <p class="quiet">Made in the avenues, between the park and Sloat. No money moves here: pledges are promises between neighbors.</p>
-  <p class="quiet">
-    <button class="link" id="role" type="button"></button> ·
-    Built from the <a href="https://studio.relationaltechproject.org/library">Relational Tech commons</a> and the <a href="https://knowy.org">Outer Sunset commons</a> ·
-    <a href="https://github.com/The-Relational-Technology-Project/send-it">MIT, remix it</a>
-  </p>
+  <p class="quiet">No money moves here. Pledges are promises between neighbors.</p>
 </footer>
 <dialog id="dlg" aria-labelledby="dlg-title"></dialog>
 <script src="/config.js"></script>
