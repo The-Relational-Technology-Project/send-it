@@ -10,9 +10,67 @@
   var dlg = document.getElementById('dlg');
   var roleBtn = document.getElementById('role');
 
-  var state = { backed: {}, keys: [], briefs: {}, me: {}, session: null };
+  var state = { backed: {}, keys: [], briefs: {}, me: {}, session: null, lang: '' };
   try { Object.assign(state, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* start fresh */ }
   function commit() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private mode: keep going in memory */ } }
+
+  // ---- Languages ----
+  // The site is drawn in English, then whatever is on the page is translated in place (see i18n.js).
+  // Project names and descriptions are not in the dictionary, so they stay as their neighbors wrote them.
+  var I18N = window.SENDIT_I18N;
+  var lang = I18N[state.lang] || state.lang === 'en' ? state.lang : (function () {
+    var n = (navigator.language || 'en').toLowerCase();
+    return n.indexOf('zh') === 0 ? 'zh' : n.indexOf('es') === 0 ? 'es' : 'en';
+  })();
+  var english = new WeakMap(); // each text node's original English, so switching languages never compounds
+  function say(text) {
+    var d = I18N[lang];
+    if (!d) return text;
+    var m = text.match(/^(\s*)([\s\S]*?)(\s*)$/), key = m[2].replace(/\s+/g, ' ');
+    if (!key) return text;
+    if (d.exact[key] != null) return m[1] + d.exact[key] + m[3];
+    for (var i = 0; i < d.patterns.length; i++) if (d.patterns[i][0].test(key)) return m[1] + key.replace(d.patterns[i][0], d.patterns[i][1]) + m[3];
+    return text;
+  }
+  function translate(rootNode) {
+    if (rootNode.nodeType === 3) return node(rootNode);
+    if (rootNode.nodeType !== 1) return;
+    var w = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT), n, list = [];
+    while ((n = w.nextNode())) list.push(n);
+    list.forEach(node);
+    [rootNode].concat([].slice.call(rootNode.querySelectorAll('[placeholder],[aria-label]'))).forEach(function (el) {
+      ['placeholder', 'aria-label'].forEach(function (a) {
+        if (!el.hasAttribute || !el.hasAttribute(a)) return;
+        var en = el.getAttribute('data-en-' + a) || el.getAttribute(a);
+        el.setAttribute('data-en-' + a, en);
+        el.setAttribute(a, say(en));
+      });
+    });
+  }
+  function node(n) {
+    var el = n.parentElement;
+    // Leave alone: code, what people typed, and the privacy and terms text (English only for now).
+    if (!el || el.closest('script,style,svg,textarea,.lang,[data-keep]')) return;
+    if (el.closest('.legal') && !el.closest('.lang-note,h1')) return;
+    if (!english.has(n)) english.set(n, n.nodeValue);
+    var out = say(english.get(n));
+    if (n.nodeValue !== out) n.nodeValue = out;
+  }
+  function setLang(next) {
+    lang = next; state.lang = next; commit();
+    document.documentElement.lang = next === 'zh' ? 'zh-Hant' : next;
+    [].forEach.call(document.querySelectorAll('.lang button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === next)); });
+  }
+  new MutationObserver(function (changes) {
+    changes.forEach(function (c) { [].forEach.call(c.addedNodes, translate); });
+  }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.lang button');
+    if (!b) return;
+    setLang(b.dataset.lang);
+    render();                    // dates and anything drawn fresh
+    translate(document.body);    // the header, menu and footer, which are never redrawn
+  });
 
   // ---- The server ----
   function token() { return state.session ? state.session.access_token : SB.key; }
@@ -65,7 +123,7 @@
   function plus(n) { return iso(new Date(Date.now() + n * 864e5)); }
   function day(s) {
     var p = String(s).slice(0, 10).split('-');
-    return new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString(I18N.locale[lang] || 'en-US', { month: 'short', day: 'numeric' });
   }
 
   // ---- Projects ----
@@ -520,7 +578,7 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-back],[data-share],[data-close],[data-print],[data-regift],[data-copy-emails],[data-export],[data-unback],[data-approve],[data-pass],[data-live]');
     if (!t) return;
-    function act(action) { t.disabled = true; call('steward_set', { p_id: t.dataset[action], action: action }).then(reload, function (err) { t.disabled = false; alert(err.message); }); }
+    function act(action) { t.disabled = true; call('steward_set', { p_id: t.dataset[action], action: action }).then(reload, function (err) { t.disabled = false; alert(say(err.message)); }); }
     if (t.dataset.back) openBack(t.dataset.back, t.dataset.way);
     else if (t.dataset.share) share(t.dataset.share, t);
     else if ('close' in t.dataset) { dlg.close(); }
@@ -539,7 +597,7 @@
     else if (t.dataset.unback) {
       var id = t.dataset.unback, mine = state.backed[id];
       t.disabled = true;
-      call('unback', { p_token: mine.token }).then(function () { delete state.backed[id]; commit(); return reload(); }, function (err) { t.disabled = false; alert(err.message); });
+      call('unback', { p_token: mine.token }).then(function () { delete state.backed[id]; commit(); return reload(); }, function (err) { t.disabled = false; alert(say(err.message)); });
     }
     else if (t.dataset.approve) act('approve');
     else if (t.dataset.pass) act('pass');
@@ -645,7 +703,8 @@
     var anyone = f.elements.mode.value === 'any';
     f.elements.goal.hidden = anyone;
     document.getElementById('need-lead').textContent = anyone ? 'It\'s for' : 'It goes when';
-    f.elements.unit.placeholder = anyone ? 'neighbors who want to play' : 'neighbors would come';
+    var ph = anyone ? 'neighbors who want to play' : 'neighbors would come';
+    f.elements.unit.setAttribute('data-en-placeholder', ph); f.elements.unit.placeholder = say(ph);
     document.getElementById('wl').hidden = !f.elements.cap.value;
     document.getElementById('pv-need').innerHTML = anyone ? '<b>Be first.</b> It\'s on with whoever is in'
       : '<b>Be first.</b> Needs ' + esc(parseInt(f.elements.goal.value, 10) || 20) + ' ' + esc(f.elements.unit.value.trim() || 'neighbors');
@@ -742,6 +801,7 @@
   function legal() {
     function list(items) { return '<ul>' + items.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>'; }
     app.innerHTML = '<div class="page legal"><h1>Privacy &amp; Terms</h1>' +
+      '<p class="note lang-note">This page is in English for now.</p>' +
       '<p>SEND IT! is run by people who live in the Sunset. These are written to be read by neighbors, not only lawyers.</p>' +
       '<h2>What SEND IT! is</h2>' +
       '<p>A bulletin board. A neighbor floats a project and says what it takes. Other neighbors count themselves in. SEND IT! is not a party to anything neighbors arrange with each other.</p>' +
@@ -853,6 +913,8 @@
   }
   window.addEventListener('hashchange', function () { if (oldLink()) route(); });
   oldLink();
+  setLang(lang);
+  translate(document.body);
   render();
   reload();
 })();

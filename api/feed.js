@@ -18,7 +18,7 @@ function item(p, base, now, kind) {
     status: made ? (p.live ? 'happening' : 'in_motion') : 'gathering',
     dreamer: { name: String(p.by || 'a neighbor').split(' ')[0] },
     seeking: Object.assign(p.mode === 'any' ? { summary: 'anyone who signs up' } : { summary: p.goal + ' ' + p.unit, goal: p.goal },
-      { unit: p.unit, by: p.until || null, backed: p.count || 0 }, p.cap != null ? { max: p.cap, waitlist: !!p.waitlist } : {}),
+      { unit: p.unit, by: p.until || null, backed: Math.max(0, (p.count || 0) - (p.samples || 0)) }, p.cap != null ? { max: p.cap, waitlist: !!p.waitlist } : {}),
     ways_in: ['Count me in'].concat((p.ways || []).map((k) => WAYS[k]).filter(Boolean), p.wayCustom ? [p.wayCustom] : []),
     shared: { date: p.opened_at ? String(p.opened_at).slice(0, 10) : null, at: 'SEND IT!' },
     location: { name: 'Outer Sunset, San Francisco', neighborhood: 'Outer Sunset, San Francisco' },
@@ -56,6 +56,8 @@ module.exports = async (req, res) => {
     return res.status(502).json({ error: 'The board is not answering right now.' });
   }
   // With-whoever-signs-up projects stay dreams until their date; all-or-nothing ones become plans at their number.
+  // Sample backers (supabase/demo.sql) never count toward what the commons hears.
+  board.forEach((p) => { p.count = Math.max(0, (p.count || 0) - (p.samples || 0)); p.samples = 0; });
   const made = (p) => (p.mode === 'any' ? p.count >= 1 && p.until && p.until < today : p.count >= p.goal);
   const dreams = board.filter((p) => !made(p) && (!p.until || p.until >= today)).map((p) => item(p, base, now, 'dream'));
   const plans = board.filter(made).map((p) => item(p, base, now, 'plan'));

@@ -18,8 +18,13 @@
 </head>
 <body>
 <a class="skip" href="#app">Skip to projects</a>
+<div class="lang" role="group" aria-label="Language">
+  <button type="button" data-lang="en" lang="en">English</button>
+  <button type="button" data-lang="zh" lang="zh-Hant">中文</button>
+  <button type="button" data-lang="es" lang="es">Español</button>
+</div>
 <header class="top">
-  <a class="mark" href="/" aria-label="SEND IT! home"><span class="mark-sun" aria-hidden="true"></span><span class="mark-word">SEND IT!</span></a>
+  <a class="mark" href="/" aria-label="SEND IT! home"><span class="mark-sun" aria-hidden="true"></span><span class="mark-word" data-keep>SEND IT!</span></a>
   <p class="tag">the sunset neighborhood kickstarter</p>
   <div class="top-act">
     <a class="btn btn-ink" href="/float" aria-label="Float a project">Float<span class="wide"> a project</span></a>
@@ -36,11 +41,13 @@
 <main id="app" tabindex="-1"></main>
 <footer class="foot">
   <p class="quiet">No money moves here. Pledges are promises between neighbors. <a href="/privacy">Privacy &amp; Terms</a></p>
+  <p class="quiet" id="demo-note">Demo: the counts include sample backers for now.</p>
 </footer>
 <dialog id="dlg" aria-labelledby="dlg-title"></dialog>
 <script src="/config.js"></script>
 <script src="/data.js"></script>
 <script src="/icons.js"></script>
+<script src="/i18n.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

@@ -56,6 +56,7 @@ alter table projects add column if not exists mode text not null default 'thresh
 alter table projects add column if not exists cap int;
 alter table projects add column if not exists waitlist boolean not null default false;
 alter table backings add column if not exists waitlisted boolean not null default false;
+alter table backings add column if not exists demo boolean not null default false;      -- a sample backer (see demo.sql)
 alter table projects drop constraint if exists projects_goal_check;
 alter table projects add constraint projects_goal_check check (goal between 1 and 5000);
 alter table projects drop constraint if exists projects_mode_check;
@@ -116,7 +117,8 @@ language sql stable security definer set search_path = public as $$
     'share', p.share, 'live', p.live, 'pending', p.status = 'pending', 'opened_at', p.opened_at,
     'mode', p.mode, 'cap', p.cap, 'waitlist', p.waitlist,
     'count', (select count(*) from backings b where b.project_id = p.id and not b.waitlisted),
-    'waiting', (select count(*) from backings b where b.project_id = p.id and b.waitlisted))
+    'waiting', (select count(*) from backings b where b.project_id = p.id and b.waitlisted),
+    'samples', (select count(*) from backings b where b.project_id = p.id and b.demo))
 $$;
 
 create or replace function is_steward() returns boolean

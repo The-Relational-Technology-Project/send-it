@@ -53,7 +53,9 @@ In production. The board lives in a small Supabase project; the site is static f
 
 - **About and Contact** live in the menu. A contact message is mailed to the steward (the `CONTACT_TO` secret).
 
-Not built yet: the note to the list when something new is floated, seasonal sets, and more languages.
+- **Three languages.** English, Chinese (Traditional) and Spanish, picked at the top of the page. `i18n.js` holds every phrase as one row per language. Project names and descriptions, the privacy and terms page, emails and preview pictures are English only for now.
+
+Not built yet: the note to the list when something new is floated, seasonal sets, and translating what neighbors write.
 
 ## How the data is kept
 
@@ -71,6 +73,8 @@ python3 -m http.server 4173
 
 - `data.js` the first five projects, used only as a fallback copy
 - `icons.js` the icons
+- `i18n.js` the Chinese and Spanish translations
+- `supabase/demo.sql` sample backers for showing the site before real neighbors arrive (and how to remove them)
 - `api/` the feed, project pages and preview pictures (these need Vercel, or `vercel dev`, to run)
 - `app.js` everything else
 - `styles.css` tokens at the top, retheme by editing values

@@ -385,3 +385,15 @@ h1.name { max-width: none; }
   .btn-go:hover { background: var(--poppy); border-color: var(--poppy); color: #fff; }
   .tier:hover { padding-left: 2px; }
 }
+
+/* Language picker, across the very top */
+.lang { max-width: 1120px; margin: 0 auto; padding: 6px 12px 0; display: flex; justify-content: flex-end; gap: 2px; }
+.lang button { min-height: 40px; min-width: 44px; padding: 0 10px; border: 0; background: none; cursor: pointer; border-radius: 999px; font: 700 14px/1 var(--type); color: var(--ink-soft); }
+.lang button:hover { color: var(--ink); text-decoration: underline; }
+.lang button[aria-pressed=true] { color: var(--ink); background: rgba(255, 255, 255, .55); }
+.lang + .top { padding-top: 6px; }
+html[lang=en] .lang-note { display: none; }
+html[lang^=zh] { --title: 'Caprasimo', 'Noto Serif TC', 'PingFang TC', 'Microsoft JhengHei', serif; --type: 'Courier Prime', 'PingFang TC', 'Microsoft JhengHei', monospace; }
+html[lang^=zh] .name, html[lang^=zh] h1, html[lang^=zh] h2 { font-weight: 700; letter-spacing: 0; }
+html[lang^=zh] .stats span, html[lang^=zh] .sec-head h2, html[lang^=zh] .label { letter-spacing: .04em; }
+@media print { .lang { display: none; } }
