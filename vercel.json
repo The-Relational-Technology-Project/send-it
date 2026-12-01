@@ -13,6 +13,7 @@
     { "source": "/unsubscribe", "destination": "/index.html" },
     { "source": "/about", "destination": "/index.html" },
     { "source": "/contact", "destination": "/index.html" },
+    { "source": "/privacy", "destination": "/index.html" },
     { "source": "/gift/:id", "destination": "/index.html" },
     { "source": "/:slug", "destination": "/api/page?slug=:slug" }
   ]

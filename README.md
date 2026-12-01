@@ -43,7 +43,9 @@ In production. The board lives in a small Supabase project; the site is static f
 - **Neighbors** float projects, count themselves in, and take their name off again. No accounts: the browser keeps a private token for each.
 - **Whoever floats a project** sees who is in and how to reach them, on their own project page, from the device they floated it on.
 - **Stewards** sign in with a code sent to their email (they must be in the `stewards` table). They approve projects after a quick chat, mark sent ones live, and set icons.
-- **No money moves.** Pledges are promises between neighbors.
+- **How a project counts is the floater's call.** All or nothing (it needs a number by a date), or "I'd do it with anyone who signs up". Either can have a cap, and a waitlist past the cap. When someone takes their name off a full project, the neighbor who has waited longest gets the spot.
+- **No money moves.** Pledges, tickets and subscriptions are between a neighbor and whoever floated the project.
+- **Privacy & Terms** at `/privacy`, adapted from Outer Sunset Today and Community Supplies.
 
 - **Every project has its own address** (`/bread`), and sharing it shows a preview card with the project's name, icon and where it stands. `api/page.js` adds the preview tags; `api/og.js` draws the picture.
 - **The list.** When a neighbor counts themselves in they can tick "Tell me when neighbors float something new". Opt in only, one click out (`/unsubscribe`).

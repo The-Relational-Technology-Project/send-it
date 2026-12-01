@@ -17,7 +17,8 @@ function item(p, base, now, kind) {
     category: ['send-it', 'neighbor-project'],
     status: made ? (p.live ? 'happening' : 'in_motion') : 'gathering',
     dreamer: { name: String(p.by || 'a neighbor').split(' ')[0] },
-    seeking: { summary: p.goal + ' ' + p.unit, goal: p.goal, unit: p.unit, by: p.until || null, backed: p.count || 0 },
+    seeking: Object.assign(p.mode === 'any' ? { summary: 'anyone who signs up' } : { summary: p.goal + ' ' + p.unit, goal: p.goal },
+      { unit: p.unit, by: p.until || null, backed: p.count || 0 }, p.cap != null ? { max: p.cap, waitlist: !!p.waitlist } : {}),
     ways_in: ['Count me in'].concat((p.ways || []).map((k) => WAYS[k]).filter(Boolean), p.wayCustom ? [p.wayCustom] : []),
     shared: { date: p.opened_at ? String(p.opened_at).slice(0, 10) : null, at: 'SEND IT!' },
     location: { name: 'Outer Sunset, San Francisco', neighborhood: 'Outer Sunset, San Francisco' },
@@ -54,7 +55,8 @@ module.exports = async (req, res) => {
   } catch (e) {
     return res.status(502).json({ error: 'The board is not answering right now.' });
   }
-  const made = (p) => p.count >= p.goal;
+  // With-whoever-signs-up projects stay dreams until their date; all-or-nothing ones become plans at their number.
+  const made = (p) => (p.mode === 'any' ? p.count >= 1 && p.until && p.until < today : p.count >= p.goal);
   const dreams = board.filter((p) => !made(p) && (!p.until || p.until >= today)).map((p) => item(p, base, now, 'dream'));
   const plans = board.filter(made).map((p) => item(p, base, now, 'plan'));
   if (r === 'dreams') return res.status(200).json({ meta, dreams, count: dreams.length });

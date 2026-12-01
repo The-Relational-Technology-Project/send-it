@@ -31,7 +31,7 @@ async function send(to: string, subject: string, html: string, replyTo?: string)
 async function sentNote(projectId: string): Promise<string> {
   const { data: p } = await db.from("projects").select("*").eq("id", projectId).single();
   if (!p) return "project gone";
-  const { data: backers } = await db.from("backings").select("name,reach,email,pledge,ways,note").eq("project_id", projectId).order("created_at");
+  const { data: backers } = await db.from("backings").select("name,reach,email,pledge,ways,note").eq("project_id", projectId).eq("waitlisted", false).order("created_at");
   const today = new Date().toISOString().slice(0, 10);
   const { data: open } = await db.from("projects").select("id,slug,title,goal,unit,until")
     .eq("status", "open").neq("id", projectId).is("sent_at", null).gte("until", today).order("goal").limit(3);

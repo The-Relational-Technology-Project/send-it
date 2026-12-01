@@ -74,7 +74,9 @@
     function add(p) {
       if (seen[p.id] || p.passed) return;
       seen[p.id] = true;
-      var status = p.pending ? 'pending' : p.live && p.count >= p.goal ? 'live' : p.count >= p.goal ? 'sent' : p.until && p.until < today() ? 'missed' : 'building';
+      // All or nothing: it is "sent" the moment it reaches its number. With-whoever-signs-up: it stays open until its date.
+      var over = !!p.until && p.until < today(), any = p.mode === 'any', has = made(p);
+      var status = p.pending ? 'pending' : p.live && has ? 'live' : any ? (!over ? 'building' : has ? 'sent' : 'missed') : has ? 'sent' : over ? 'missed' : 'building';
       list.push(Object.assign({}, p, { status: status, mineBacked: !!state.backed[p.id] }));
     }
     // The steward's and the floater's copies carry more (who is in, how to reach them), so they go first.
@@ -83,6 +85,8 @@
     (board || []).forEach(add);
     return list;
   }
+  function made(p) { return p.mode === 'any' ? p.count >= 1 : p.count >= p.goal; }
+  function full(p) { return p.cap != null && p.count >= p.cap; }
   function find(key) { return all().filter(function (p) { return p.id === key || p.slug === key; })[0]; }
   // A project's own address, short enough to say out loud.
   function at(p) { return '/' + encodeURIComponent(p.slug || p.id); }
@@ -94,8 +98,8 @@
 
   // How neighbors can get in on a project, beyond adding their name. The floater picks which apply.
   var WAYS = {
-    ticket: ['Buy a ticket', 'Say you would buy one. Nothing is charged here.'],
-    money: ['Chip in', 'Pledge a few dollars to help it start. Nothing is charged here.'],
+    ticket: ['Buy a ticket', 'Say you would buy one. You settle up with each other, not here.'],
+    money: ['Chip in', 'Pledge a few dollars. You settle up with each other, not here.'],
     help: ['Lend a hand', 'Offer your time.'],
     gear: ['Lend gear or a space', 'A board, a garage, a sound system.'],
     word: ['Spread the word', 'Tell your block. Put up a flyer.'],
@@ -120,13 +124,18 @@
   }
   // The project name is the star: big type in a patch of sky, with its board on the wave below.
   function poster(p, inner) {
-    var stamp = p.status === 'live' ? '<span class="stamp stamp-live">Live</span>' : p.status === 'sent' ? '<span class="stamp">Sent</span>' : flag(p);
+    var stamp = p.status === 'live' ? '<span class="stamp stamp-live">Live</span>' : full(p) ? '<span class="stamp stamp-flag">Full</span>'
+      : p.status === 'sent' ? '<span class="stamp">Sent</span>' : p.mode === 'any' && made(p) ? '<span class="stamp">It\'s on</span>' : flag(p);
     return '<div class="scene c-' + esc(p.color) + '">' + wave() + stamp + '<div class="title-row">' + badge(p.icon) + inner + '</div></div>';
   }
   function meter(p) {
-    var pct = Math.min(100, Math.round((p.count / p.goal) * 100));
-    return '<div class="meter"><p>' + (p.count ? '<b>' + p.count + '</b> of ' + p.goal + ' ' + esc(p.unit) : '<b>Be first.</b> Needs ' + p.goal + ' ' + esc(p.unit)) + '</p>' +
-      '<div class="bar" role="img" aria-label="' + p.count + ' of ' + p.goal + '"><i style="width:' + pct + '%"></i></div></div>';
+    var any = p.mode === 'any', spots = p.cap != null && (any || made(p)), text, of = spots ? p.cap : any ? 0 : p.goal;
+    if (spots) text = '<b>' + p.count + '</b> of ' + p.cap + ' spots';
+    else if (any) text = p.count ? '<b>' + p.count + '</b> ' + esc(p.unit) + ' in so far' : '<b>Be first.</b> It\'s on with whoever is in';
+    else text = p.count ? '<b>' + p.count + '</b> of ' + p.goal + ' ' + esc(p.unit) : '<b>Be first.</b> Needs ' + p.goal + ' ' + esc(p.unit);
+    if (p.waiting) text += ' · ' + p.waiting + ' waiting';
+    return '<div class="meter"><p>' + text + '</p>' + (of ? '<div class="bar" role="img" aria-label="' + p.count + ' of ' + of + '"><i style="width:' +
+      Math.min(100, Math.round((p.count / of) * 100)) + '%"></i></div>' : '') + '</div>';
   }
 
   function daysLeft(p) {
@@ -136,13 +145,15 @@
   }
   // The three numbers, big: who is in, how far to go, how long is left.
   function stats(p) {
-    var d = daysLeft(p), cells = [[p.count, 'in']];
-    if (p.status === 'building') { cells.push([toGo(p), 'to go']); if (d !== null) cells.push([d, d === 1 ? 'day left' : 'days left']); }
-    else cells.push([p.goal, 'needed']);
+    var d = daysLeft(p), cells = [[p.count, 'in']], open = p.status === 'building';
+    if (open && p.mode !== 'any') cells.push([toGo(p), 'to go']);
+    else if (p.cap != null) cells.push([Math.max(0, p.cap - p.count), 'spots left']);
+    else if (p.mode !== 'any') cells.push([p.goal, 'needed']);
+    if (open && d !== null) cells.push([d, d === 1 ? 'day left' : 'days left']);
     return '<div class="stats">' + cells.map(function (c) { return '<div><b>' + c[0] + '</b><span>' + c[1] + '</span></div>'; }).join('') + '</div>';
   }
   function flag(p) {
-    if (p.status !== 'building' || !p.count) return '';
+    if (p.status !== 'building' || !p.count || p.mode === 'any') return '';
     var d = daysLeft(p);
     if (toGo(p) <= Math.max(1, p.goal * 0.25)) return '<span class="stamp stamp-flag">Almost there</span>';
     if (d !== null && d <= 7) return '<span class="stamp stamp-flag">Last days</span>';
@@ -152,14 +163,17 @@
   function statusLine(p) {
     if (p.status === 'live') return 'Out there now. ' + p.count + ' in.';
     if (p.status === 'sent') return 'Sent. Details going out to backers.';
-    if (p.status === 'missed') return 'Did not reach ' + p.goal + ' this time.';
+    if (p.status === 'missed') return p.mode === 'any' ? 'Nobody signed up this time.' : 'Did not reach ' + p.goal + ' this time.';
     if (p.status === 'pending') return 'Waiting on a steward.';
+    if (p.mode === 'any') return p.until ? 'Sign up by ' + day(p.until) : 'Open';
     return toGo(p) + ' to go' + (p.until ? ' by ' + day(p.until) : '');
   }
 
   function backBtn(p, wide) {
     if (p.status === 'pending' || p.status === 'missed') return '';
-    if (p.mineBacked) return '<span class="btn btn-in' + (wide ? ' btn-wide' : '') + '">You\'re in</span>';
+    if (p.mineBacked) return '<span class="btn btn-in' + (wide ? ' btn-wide' : '') + '">' + (state.backed[p.id].waitlisted ? 'On the waitlist' : 'You\'re in') + '</span>';
+    if (full(p)) return p.waitlist ? '<button class="btn btn-go' + (wide ? ' btn-wide' : '') + '" data-back="' + esc(p.id) + '" type="button">Join the waitlist</button>'
+      : '<span class="btn btn-in' + (wide ? ' btn-wide' : '') + '">Full</span>';
     var label = p.status === 'building' ? "I'm in" : 'Join in';
     return '<button class="btn btn-go' + (wide ? ' btn-wide' : '') + '" data-back="' + esc(p.id) + '" type="button">' + label + '</button>';
   }
@@ -178,7 +192,7 @@
   function mini(list) {
     return '<ul class="mini">' + list.map(function (p) {
       return '<li><a class="c-' + esc(p.color) + '" href="' + esc(at(p)) + '"><i></i><div><b>' + esc(p.title) + '</b><span>' +
-        esc(p.status === 'building' ? toGo(p) + ' more ' + p.unit : statusLine(p)) + '</span></div><em>' + p.count + ' / ' + p.goal + '</em></a></li>';
+        esc(p.status === 'building' && p.mode !== 'any' ? toGo(p) + ' more ' + p.unit : statusLine(p)) + '</span></div><em>' + (p.mode === 'any' ? p.count + ' in' : p.count + ' / ' + p.goal) + '</em></a></li>';
     }).join('') + '</ul>';
   }
 
@@ -267,10 +281,12 @@
   }
 
   // ---- Views ----
+  // How close a project is to happening, for ordering the board.
+  function near(p) { return p.mode === 'any' ? 0.5 : p.count / p.goal; }
   function home() {
     var ps = all();
     var building = ps.filter(function (p) { return p.status === 'building'; })
-      .sort(function (a, b) { return (b.count / b.goal) - (a.count / a.goal) || a.goal - b.goal; });
+      .sort(function (a, b) { return near(b) - near(a) || a.goal - b.goal; });
     var going = ps.filter(function (p) { return p.status === 'live' || p.status === 'sent'; })
       .sort(function (a, b) { return (a.status === 'live' ? 0 : 1) - (b.status === 'live' ? 0 : 1); });
     var pending = ps.filter(function (p) { return p.status === 'pending'; });
@@ -287,7 +303,7 @@
             (p.floatedByMe ? '<p><a href="/gift/' + esc(p.id) + '">Your gift from Knowy: who to talk to and who to send it to</a></p>' : '') +
             (isSteward && p.iconWish ? '<label class="f">Put an icon on their board<select data-icon="' + esc(p.id) + '"><option value="">Choose one</option>' +
               Object.keys(ICONS).map(function (k) { return '<option>' + k + '</option>'; }).join('') + '</select></label>' : '') +
-            '<p class="by">' + esc(p.by) + ' needs ' + p.goal + ' ' + esc(p.unit) +
+            '<p class="by">' + esc(p.by) + (p.mode === 'any' ? ' will do it with anyone who signs up (' + esc(p.unit) + ')' : ' needs ' + p.goal + ' ' + esc(p.unit)) + (p.cap ? ', cap ' + p.cap + (p.waitlist ? ' then a waitlist' : '') : '') +
             (p.reach ? ' · ' + esc(p.reach) : '') + '</p>' +
             (isSteward ? '<div class="row"><button class="btn btn-go" type="button" data-approve="' + esc(p.id) + '">Yes, put it up</button>' +
               '<button class="btn" type="button" data-pass="' + esc(p.id) + '">Not this one</button></div>' : '') +
@@ -327,8 +343,10 @@
       (p.photo ? '<figure class="photo"><img src="' + esc(p.photo) + '" alt="Photo for ' + esc(p.title) + ', from ' + esc(p.by) + '"></figure>' : '') +
       poster(p, '<h1 class="name">' + esc(p.title) + '</h1>') + '</div>' +
       '<article class="proj"><aside class="tally">' + stats(p) + meter(p) +
-      (p.status === 'building' ? '<p class="allor"><b>All or nothing.</b> It only happens if ' + p.goal + ' are in' + (p.until ? ' by ' + day(p.until) : '') + '.</p>'
-        : '<p class="left">' + esc(statusLine(p)) + '</p>') +
+      (p.status !== 'building' ? '<p class="left">' + esc(statusLine(p)) + '</p>'
+        : p.mode === 'any' ? '<p class="allor"><b>It\'s on with whoever is in.</b>' + (p.until ? ' Sign up by ' + day(p.until) + '.' : '') + '</p>'
+          : '<p class="allor"><b>All or nothing.</b> It only happens if ' + p.goal + ' are in' + (p.until ? ' by ' + day(p.until) : '') + '.</p>') +
+      (p.cap != null ? '<p class="allor">Room for ' + p.cap + '.' + (p.waitlist ? ' After that, a waitlist.' : '') + '</p>' : '') +
       (open ? '<div class="row act">' + backBtn(p) + '<button class="btn" type="button" data-share="' + esc(p.id) + '">Pass it on</button></div>' +
         '<button class="link printer" type="button" data-print>print a flyer</button>' : '') +
       '</aside>' +
@@ -337,15 +355,15 @@
       '<p class="detail">' + esc(p.detail || p.blurb) + '</p>' +
       (p.status === 'building' ? '<p class="hint">When it goes, ' + esc(p.by) + ' gets in touch with everyone who is in and you sort out the details together.</p>' : '') +
       (p.status === 'pending' ? '<p class="note">Not on the board yet. A steward will reach out for a quick chat.</p>' : !open ? '' :
-        (mine ? '<p class="note">You\'re in as ' + esc(mine.name) + (mine.pledge ? ', with $' + esc(mine.pledge) + ' pledged' : '') +
+        (mine ? '<p class="note">' + (mine.waitlisted ? 'You\'re on the waitlist as ' : 'You\'re in as ') + esc(mine.name) + (mine.pledge ? ', with $' + esc(mine.pledge) + ' pledged' : '') +
           ((mine.ways || []).length ? ', and you offered to ' + esc(mine.ways.join(', ').toLowerCase()) : '') +
-          '. ' + esc(p.by) + ' will be in touch when it goes. <button class="link" type="button" data-unback="' + esc(p.id) + '">Take my name off</button></p>'
+          '. ' + esc(p.by) + (mine.waitlisted ? ' will be in touch if a spot opens.' : ' will be in touch.') + ' <button class="link" type="button" data-unback="' + esc(p.id) + '">Take my name off</button></p>'
           : '<div class="tiers"><h2 class="label">Ways in</h2>' + ways.map(function (w) {
             return '<button class="tier" type="button" data-back="' + esc(p.id) + '" data-way="' + esc(w.key) + '"><b>' + esc(w.label) + '</b><span>' + esc(w.hint) + '</span></button>';
           }).join('') + '</div>')) +
       (p.backers ? '<div class="tiers"><h2 class="label">Who is in (only you' + (p.floatedByMe ? ' and the stewards' : ' stewards and ' + esc(p.by)) + ' see this)</h2>' +
         (p.backers.length ? '<ul class="mini plain">' + p.backers.map(function (b) {
-          return '<li><a><div><b>' + esc(b.name) + ' · ' + esc(b.reach) + '</b><span>' + esc([b.pledge ? '$' + b.pledge + ' pledged' : ''].concat(b.ways || [], b.note ? ['"' + b.note + '"'] : []).filter(Boolean).join(' · ')) + '</span></div></a></li>';
+          return '<li><a><div><b>' + esc(b.name) + ' · ' + esc(b.reach) + '</b><span>' + esc([b.waitlisted ? 'on the waitlist' : '', b.pledge ? '$' + b.pledge + ' pledged' : ''].concat(b.ways || [], b.note ? ['"' + b.note + '"'] : []).filter(Boolean).join(' · ')) + '</span></div></a></li>';
         }).join('') + '</ul>' : '<p class="hint">Nobody yet. Pass it on.</p>') + '</div>' : '') +
       '<div class="print-only"><p class="flyer-cta">Count yourself in:</p><p class="flyer-url">' + esc(location.host + at(p)) + '</p>' +
       (rest.length ? '<p class="left">Also building in the Sunset</p>' + mini(rest) : '') +
@@ -374,9 +392,13 @@
       '<input type="text" name="iconWish" maxlength="80" placeholder="A sourdough starter jar"></label>' +
       '<label class="f">A photo <small>Optional.</small><input type="file" name="photoFile" accept="image/*"></label>' +
       '<img id="pv-photo" class="photo-thumb" alt="" hidden>' +
-      '<div><div class="sentence"><span>It goes when</span><input type="number" name="goal" min="2" max="5000" required inputmode="numeric" aria-label="How many" placeholder="20">' +
-      '<input type="text" name="unit" maxlength="40" required aria-label="Who you need" placeholder="neighbors would come"></div>' +
-      '<p class="hint">The number that makes it worth doing.</p></div>' +
+      '<fieldset class="modes"><legend>What does it take?</legend>' +
+      '<label class="check"><input type="radio" name="mode" value="threshold" checked><span>A number of neighbors. All or nothing.</span></label>' +
+      '<label class="check"><input type="radio" name="mode" value="any"><span>I\'d do it with anyone who signs up.</span></label>' +
+      '<div class="sentence"><span id="need-lead">It goes when</span><input type="number" name="goal" min="2" max="5000" inputmode="numeric" aria-label="How many" placeholder="20">' +
+      '<input type="text" name="unit" maxlength="40" required aria-label="Who" placeholder="neighbors would come"></div>' +
+      '<div class="sentence"><span>Cap it at</span><input type="number" name="cap" min="1" max="5000" inputmode="numeric" aria-label="The most you can take" placeholder="no cap"></div>' +
+      '<label class="check" id="wl" hidden><input type="checkbox" name="waitlist"><span>Keep a waitlist after that</span></label></fieldset>' +
       '<label class="f">Count by<input type="date" name="until" required min="' + today() + '" value="' + plus(30) + '" max="' + plus(120) + '"></label>' +
       '<fieldset class="chips"><legend>Besides adding their name, neighbors can</legend>' +
       Object.keys(WAYS).map(function (k) {
@@ -387,7 +409,8 @@
       '<div class="two"><label class="f">Your name<input type="text" name="by" maxlength="40" required autocomplete="name" value="' + esc(state.me.name || '') + '"></label>' +
       '<label class="f">How to reach you<input type="text" name="reach" maxlength="80" required placeholder="Phone or email" value="' + esc(state.me.reach || '') + '"></label></div>' +
       '<p class="err" role="alert" hidden></p>' +
-      '<div class="row"><button class="btn btn-go" type="submit">Send to a steward</button><a class="btn" href="/">Never mind</a></div></form>';
+      '<div class="row"><button class="btn btn-go" type="submit">Send to a steward</button><a class="btn" href="/">Never mind</a></div>' +
+      '<p class="quiet">Any money is between you and the neighbors who back you. <a href="/privacy" target="_blank">Privacy and terms</a></p></form>';
     document.title = 'Float a project · SEND IT!';
   }
 
@@ -420,7 +443,7 @@
   function openBack(id, way) {
     var p = find(id);
     if (!p) return;
-    dlg.innerHTML = '<form class="dlg-pad" id="back" novalidate><h2 id="dlg-title">Count me in</h2>' +
+    dlg.innerHTML = '<form class="dlg-pad" id="back" novalidate><h2 id="dlg-title">' + (full(p) ? 'Join the waitlist' : 'Count me in') + '</h2>' +
       '<p><strong>' + esc(p.title) + '.</strong> ' + esc(p.by) + ' sees your name and how to reach you. Nobody else does.</p>' +
       '<label class="f">Your name<input type="text" name="name" maxlength="40" required autocomplete="name" value="' + esc(state.me.name || '') + '"></label>' +
       '<label class="f">Email or phone <small>So ' + esc(p.by) + ' can tell you when it goes.</small>' +
@@ -428,12 +451,13 @@
       (waysOf(p).length ? '<fieldset class="chips"><legend>Also, if you want</legend>' + waysOf(p).map(function (w) {
         return '<label><input type="checkbox" name="way_' + esc(w.key) + '" value="' + esc(w.label) + '"><span>' + esc(w.label) + '</span></label>';
       }).join('') + '</fieldset>' : '') +
-      (waysOf(p).some(function (w) { return w.key === 'money'; }) ? '<label class="f" id="pledge" hidden>How much would you chip in? <small>A pledge in dollars. Nothing is charged here.</small><input type="number" name="pledge" min="0" max="10000" inputmode="numeric" placeholder="20"></label>' : '') +
+      (waysOf(p).some(function (w) { return w.key === 'money'; }) ? '<label class="f" id="pledge" hidden>How much would you chip in? <small>A pledge in dollars. You and ' + esc(p.by) + ' arrange it directly.</small><input type="number" name="pledge" min="0" max="10000" inputmode="numeric" placeholder="20"></label>' : '') +
       '<label class="check"><input type="checkbox" name="subscribe"><span>Tell me when neighbors float something new <small>A short note now and then. One click to stop.</small></span></label>' +
       '<label class="f" id="list-email" hidden>Your email, for those notes<input type="text" name="email" inputmode="email" autocomplete="email" maxlength="80" value="' + esc(state.me.email || '') + '"></label>' +
       '<label class="f">A note for ' + esc(p.by) + ' <small>Optional. A question, an idea, who you would bring.</small><textarea name="note" maxlength="300" style="min-height:64px"></textarea></label>' +
       '<p class="err" role="alert" hidden></p>' +
-      '<div class="row"><button class="btn btn-go" type="submit">I\'m in</button><button class="btn" type="button" data-close>Not now</button></div>' +
+      '<div class="row"><button class="btn btn-go" type="submit">' + (full(p) ? 'Add me' : 'I\'m in') + '</button><button class="btn" type="button" data-close>Not now</button></div>' +
+      '<p class="quiet">No money moves here. Anything you pledge is between you and ' + esc(p.by) + '. <a href="/privacy" target="_blank">Privacy and terms</a></p>' +
       '<input type="hidden" name="id" value="' + esc(p.id) + '"></form>';
     dlg.showModal();
     var f = dlg.querySelector('#back'), box = way && f.elements['way_' + way];
@@ -449,13 +473,14 @@
   }
 
   function backed(id) {
-    var p = find(id);
-    var justSent = p.count === p.goal;
+    var p = find(id), mine = state.backed[id] || {};
+    var justSent = p.mode !== 'any' && p.count === p.goal && !mine.waitlisted;
     var rest = others(id, 3);
     dlg.innerHTML = '<div class="dlg-pad">' +
-      (justSent ? '<h2 class="big" id="dlg-title">SEND IT!</h2><p><strong>You were number ' + p.goal + '.</strong> ' + esc(p.title) + ' is going. ' + esc(p.by) + ' will be in touch.</p>'
-        : p.status === 'building' ? '<h2 id="dlg-title">You\'re in.</h2><p><strong>' + toGo(p) + ' more ' + esc(p.unit) + '</strong>' + (p.until ? ' by ' + day(p.until) : '') + ' and it goes. The fastest way there is telling the neighbor you would do it with.</p>'
-          : '<h2 id="dlg-title">You\'re in.</h2><p>' + esc(p.by) + ' will be in touch with the details.</p>') +
+      (mine.waitlisted ? '<h2 id="dlg-title">You\'re on the waitlist.</h2><p>If a spot opens, it\'s yours, and ' + esc(p.by) + ' will be in touch.</p>'
+        : justSent ? '<h2 class="big" id="dlg-title">SEND IT!</h2><p><strong>You were number ' + p.goal + '.</strong> ' + esc(p.title) + ' is going. ' + esc(p.by) + ' will be in touch.</p>'
+          : p.status === 'building' && p.mode !== 'any' ? '<h2 id="dlg-title">You\'re in.</h2><p><strong>' + toGo(p) + ' more ' + esc(p.unit) + '</strong>' + (p.until ? ' by ' + day(p.until) : '') + ' and it goes. Tell the neighbor you would do it with.</p>'
+            : '<h2 id="dlg-title">You\'re in.</h2><p>' + esc(p.by) + ' will be in touch with the details.</p>') +
       '<div class="row"><button class="btn btn-go" type="button" data-share="' + esc(p.id) + '">Pass it on</button><button class="btn" type="button" data-close>Done</button></div>' +
       (rest.length ? '<p class="left" style="margin-top:6px">Your neighbors are also building</p>' + mini(rest) : '') +
       '</div>';
@@ -464,7 +489,7 @@
   function share(id, btn) {
     var p = find(id);
     var url = location.origin + at(p);
-    var text = p.status === 'building'
+    var text = p.mode === 'any' ? p.title + '. Count yourself in.' : p.status === 'building'
       ? p.title + '. ' + toGo(p) + ' more ' + p.unit + ' and it goes.'
       : p.title + ' is happening in the Sunset.';
     function copied() { var t = btn.textContent; btn.textContent = 'Link copied'; setTimeout(function () { btn.textContent = t; }, 1800); }
@@ -540,20 +565,22 @@
       busy(f, true);
       call('back_project', { p_id: d.id, p_name: d.name, p_reach: d.reach, p_pledge: pledge, p_ways: ways, p_note: d.note || '', p_email: d.subscribe === 'on' ? listEmail : '', p_subscribe: d.subscribe === 'on' }).then(function (r) {
         state.me = { name: d.name, reach: d.reach, email: listEmail };
-        state.backed[d.id] = { token: r.token, name: d.name, pledge: pledge, ways: ways };
+        state.backed[d.id] = { token: r.token, name: d.name, pledge: pledge, ways: ways, waitlisted: !!r.waitlisted };
         commit();
         return load();
       }).then(function () { backed(d.id); }, oops);
     } else if (fid === 'float') {
-      var goal = parseInt(d.goal, 10);
+      var any = d.mode === 'any', goal = any ? 1 : parseInt(d.goal, 10), cap = d.cap ? parseInt(d.cap, 10) : null;
       if (!d.title || !d.blurb || !d.unit || !d.by || !d.reach) return fail(f, 'Fill in each part, then send it.');
-      if (!(goal >= 2 && goal <= 5000)) return fail(f, 'Pick a number of neighbors between 2 and 5000.');
+      if (!any && !(goal >= 2 && goal <= 5000)) return fail(f, 'Pick a number of neighbors, 2 or more.');
+      if (cap !== null && !(cap >= goal && cap <= 5000)) return fail(f, any ? 'The cap has to be 1 or more.' : 'The cap has to be at least the number you need.');
       if (!/^\d{4}-\d\d-\d\d$/.test(d.until) || d.until < today()) return fail(f, 'Pick a day to count by, today or later.');
       if (d.icon === 'ask' && !d.iconWish) return fail(f, 'Say what the custom icon should be, or pick one above.');
       busy(f, true);
       upload(pendingPhoto).then(function (photo) {
         return call('float_project', { payload: {
           title: d.title, blurb: d.blurb, by: d.by, reach: d.reach, unit: d.unit, goal: goal, until: d.until,
+          mode: any ? 'any' : 'threshold', cap: cap, waitlist: cap !== null && d.waitlist === 'on',
           icon: d.icon === 'ask' ? 'spark' : d.icon, iconWish: d.icon === 'ask' ? d.iconWish : '',
           ways: Object.keys(WAYS).filter(function (k) { return d['way_' + k] === 'on'; }), wayCustom: d.wayCustom || '',
           photo: photo, share: d.share === 'on',
@@ -602,7 +629,13 @@
     document.getElementById('wish').hidden = !ask;
     document.getElementById('pv-name').textContent = f.elements.title.value.trim() || 'Your project';
     document.getElementById('pv-icon').innerHTML = badge(ask ? 'spark' : f.elements.icon.value);
-    document.getElementById('pv-need').innerHTML = '<b>Be first.</b> Needs ' + esc(parseInt(f.elements.goal.value, 10) || 20) + ' ' + esc(f.elements.unit.value.trim() || 'neighbors');
+    var anyone = f.elements.mode.value === 'any';
+    f.elements.goal.hidden = anyone;
+    document.getElementById('need-lead').textContent = anyone ? 'It\'s for' : 'It goes when';
+    f.elements.unit.placeholder = anyone ? 'neighbors who want to play' : 'neighbors would come';
+    document.getElementById('wl').hidden = !f.elements.cap.value;
+    document.getElementById('pv-need').innerHTML = anyone ? '<b>Be first.</b> It\'s on with whoever is in'
+      : '<b>Be first.</b> Needs ' + esc(parseInt(f.elements.goal.value, 10) || 20) + ' ' + esc(f.elements.unit.value.trim() || 'neighbors');
   });
 
   var menuBtn = document.getElementById('menu-btn'), menu = document.getElementById('menu');
@@ -633,6 +666,53 @@
       '<div class="row"><a class="btn btn-go" href="/float">Float a project</a><a class="btn" href="/contact">Say hi</a></div></div>';
     document.title = 'About · SEND IT!';
   }
+  // Borrowed from Outer Sunset Today and Community Supplies, and checked against what a kickstarter needs to say.
+  function legal() {
+    function list(items) { return '<ul>' + items.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>'; }
+    app.innerHTML = '<div class="page legal"><h1>Privacy &amp; Terms</h1>' +
+      '<p>SEND IT! is run by people who live in the Sunset. These are written to be read by neighbors, not only lawyers.</p>' +
+      '<h2>What SEND IT! is</h2>' +
+      '<p>A bulletin board. A neighbor floats a project and says what it takes. Other neighbors count themselves in. SEND IT! is not a party to anything neighbors arrange with each other.</p>' +
+      '<p><b>No money moves here.</b> We don\'t process payments, hold funds, or take a cut. A pledge, a ticket, or a subscription is a promise between a neighbor and the person who floated the project, and they arrange it directly.</p>' +
+      '<h2>Privacy</h2>' + list([
+        'We don\'t sell or share your data.',
+        'We don\'t use tracking cookies. Your browser keeps a small private key so you can take your name off a project, or see who is in on one you floated.',
+        'When you count yourself in, your name, how to reach you, and anything you offered go to the neighbor who floated that project and to the stewards. Nobody else sees them. The public only sees a count.',
+        'When you float a project, the project and your first name are public. How to reach you stays with the stewards.',
+        'If you tick the box, your project and first name are also listed in the neighborhood commons (Knowy) so other local tools can find it.',
+        'When you float a project, its title and description are sent to Knowy so it can suggest who to talk to.',
+        'We email you only what you\'d expect: news about a project you\'re in on, and, if you asked, a note when neighbors float something new. Every one of those notes has a one-click way out.',
+        'If you floated a project, you\'ll get the names and contact details of the neighbors who are in. Use them for that project and nothing else.',
+        'The site runs on other companies\' infrastructure (Supabase, Vercel, Resend, Google Fonts). We take reasonable care, and can\'t promise perfect security.',
+        'You can ask us to delete your information at any time.',
+        'This site is for people 18 and older.',
+      ]) +
+      '<h2>If you float a project</h2>' + list([
+        'Say what it really is, and what backing it means.',
+        'If it reaches its number, follow through in good faith, and get in touch with everyone who is in.',
+        'If it can\'t happen after all, tell them plainly, and return anything they gave you.',
+        'You are responsible for your own project: permits, safety, insurance, taxes, and any money you collect.',
+        'A steward decides what goes on the board, and can take a project down.',
+      ]) +
+      '<h2>If you count yourself in</h2>' + list([
+        'It\'s a good-faith yes, not a purchase or a contract. Say yes when you mean it, and take your name off if things change.',
+        'Projects are neighbors\' own. We don\'t vet, endorse, insure, or guarantee them, and some won\'t happen.',
+        'You take part at your own risk, and you are responsible for your own safety when you meet up.',
+      ]) +
+      '<h2>What doesn\'t belong here</h2>' +
+      '<p>Anything illegal or unsafe. Investments, loans, or raffles. Anything hateful, or aimed at a neighbor. Fundraising for a candidate or a campaign.</p>' +
+      '<h2>Terms of use</h2>' + list([
+        'Please use this site with care and respect for your neighbors.',
+        'You own what you post. By posting, you let us show it here so the site can work. We may remove things that don\'t belong.',
+        'SEND IT!, its stewards and its volunteers accept no liability for what happens in and around this tool, or in any project or arrangement between neighbors. The site is provided as it is.',
+        'This site is operated in California, USA, and any disputes are subject to its laws.',
+        'We may update these terms if needed, but we\'ll keep them simple and human.',
+      ]) +
+      '<h2>Community care</h2>' +
+      '<p>Things don\'t always go perfectly. If a misunderstanding or a conflict comes up, the stewards are happy to help neighbors talk it through and find repair.</p>' +
+      '<h2>Questions?</h2><p><a href="/contact">Say hi.</a> It goes to Josh.</p></div>';
+    document.title = 'Privacy & Terms · SEND IT!';
+  }
   function contact() {
     app.innerHTML = '<form class="form" id="contact" novalidate><h1>Contact</h1>' +
       '<p class="hint">This goes straight to Josh.</p>' +
@@ -657,7 +737,7 @@
 
   function view() {
     var p = location.pathname;
-    return p === '/' || p === '/index.html' ? 'home' : p === '/float' ? 'float' : p.indexOf('/gift/') === 0 ? 'gift' : p === '/unsubscribe' ? 'unsubscribe' : p === '/about' ? 'about' : p === '/contact' ? 'contact' : 'project';
+    return p === '/' || p === '/index.html' ? 'home' : p === '/float' ? 'float' : p.indexOf('/gift/') === 0 ? 'gift' : p === '/unsubscribe' ? 'unsubscribe' : p === '/about' ? 'about' : p === '/contact' ? 'contact' : p === '/privacy' ? 'legal' : 'project';
   }
   function render() {
     var v = view(), p = location.pathname;
@@ -666,6 +746,7 @@
     closeMenu();
     if (v === 'about') return about();
     if (v === 'contact') return contact();
+    if (v === 'legal') return legal();
     if (!board) { app.innerHTML = '<p class="detail" role="status">Paddling out…</p>'; return; }
     if (v === 'project') project(decodeURIComponent(p.slice(1)));
     else if (v === 'float') floatForm();

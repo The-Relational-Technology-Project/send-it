@@ -50,6 +50,19 @@ alter table projects add column if not exists email text not null default '';   
 alter table projects add column if not exists sent_at timestamptz;              -- the moment it reached its number
 alter table backings add column if not exists email text not null default '';   -- private: for the "it's going" note
 
+-- How a project counts. threshold: all or nothing, it needs `goal` by `until`.
+-- any: the floater will do it with whoever signs up, even one. Either can have a cap, and a waitlist past it.
+alter table projects add column if not exists mode text not null default 'threshold';
+alter table projects add column if not exists cap int;
+alter table projects add column if not exists waitlist boolean not null default false;
+alter table backings add column if not exists waitlisted boolean not null default false;
+alter table projects drop constraint if exists projects_goal_check;
+alter table projects add constraint projects_goal_check check (goal between 1 and 5000);
+alter table projects drop constraint if exists projects_mode_check;
+alter table projects add constraint projects_mode_check check (mode in ('threshold', 'any'));
+alter table projects drop constraint if exists projects_cap_check;
+alter table projects add constraint projects_cap_check check (cap is null or (cap between 1 and 5000 and cap >= goal));
+
 -- Neighbors who asked to hear when something new is floated. Opt in only; one click out.
 create table if not exists subscribers (
   email text primary key,
@@ -83,7 +96,7 @@ create or replace function make_slug(title text) returns text
 language plpgsql security definer set search_path = public as $$
 declare base text := trim(both '-' from left(regexp_replace(lower(title), '[^a-z0-9]+', '-', 'g'), 40)); s text; n int := 1;
 begin
-  if base = '' or base = any (array['float','gift','dreams','plans','meta','api','p','unsubscribe','steward','about','contact','og','index','fonts']) then base := 'project-' || base; end if;
+  if base = '' or base = any (array['float','gift','dreams','plans','meta','api','p','unsubscribe','steward','about','contact','privacy','terms','og','index','fonts']) then base := 'project-' || base; end if;
   s := base;
   while exists (select 1 from projects where slug = s) loop n := n + 1; s := base || '-' || n; end loop;
   return s;
@@ -101,7 +114,9 @@ language sql stable security definer set search_path = public as $$
     'unit', p.unit, 'goal', p.goal, 'until', p.until, 'icon', p.icon, 'color', p.color,
     'ways', p.ways, 'wayCustom', p.way_custom, 'hints', p.hints, 'photo', p.photo,
     'share', p.share, 'live', p.live, 'pending', p.status = 'pending', 'opened_at', p.opened_at,
-    'count', (select count(*) from backings b where b.project_id = p.id))
+    'mode', p.mode, 'cap', p.cap, 'waitlist', p.waitlist,
+    'count', (select count(*) from backings b where b.project_id = p.id and not b.waitlisted),
+    'waiting', (select count(*) from backings b where b.project_id = p.id and b.waitlisted))
 $$;
 
 create or replace function is_steward() returns boolean
@@ -124,6 +139,9 @@ declare
   colors text[] := array['kelp','sun','poppy','ink','rose'];
   wanted text[] := array(select jsonb_array_elements_text(coalesce(payload -> 'ways', '[]'::jsonb)));
   photo text := coalesce(payload ->> 'photo', '');
+  kind text := case when payload ->> 'mode' = 'any' then 'any' else 'threshold' end;
+  need int := case when payload ->> 'mode' = 'any' then 1 else (payload ->> 'goal')::int end;
+  most int := nullif(payload ->> 'cap', '')::int;
 begin
   if (select count(*) from projects where status = 'pending' and created_at > now() - interval '1 hour') >= 20 then
     raise exception 'The board is busy. Try again in a little while.';
@@ -135,11 +153,14 @@ begin
   if (payload ->> 'until')::date < current_date or (payload ->> 'until')::date > current_date + 125 then
     raise exception 'Pick a day to count by within the next four months.';
   end if;
-  insert into projects (slug, email, title, blurb, detail, by_name, reach, unit, goal, until, icon, icon_wish, color, ways, way_custom, photo, share)
+  if kind = 'threshold' and (need is null or need < 2) then raise exception 'Pick a number of neighbors, 2 or more.'; end if;
+  if most is not null and most < need then raise exception 'The cap has to be at least the number you need.'; end if;
+  insert into projects (mode, cap, waitlist, slug, email, title, blurb, detail, by_name, reach, unit, goal, until, icon, icon_wish, color, ways, way_custom, photo, share)
   values (
+    kind, most, most is not null and coalesce((payload ->> 'waitlist')::boolean, false),
     make_slug(payload ->> 'title'), case when looks_like_email(trim(payload ->> 'reach')) then lower(trim(payload ->> 'reach')) else '' end,
     trim(payload ->> 'title'), trim(payload ->> 'blurb'), trim(payload ->> 'blurb'), trim(payload ->> 'by'), trim(payload ->> 'reach'),
-    trim(payload ->> 'unit'), (payload ->> 'goal')::int, (payload ->> 'until')::date,
+    trim(payload ->> 'unit'), need, (payload ->> 'until')::date,
     case when payload ->> 'icon' = any (icons) then payload ->> 'icon' else 'wave' end,
     coalesce(trim(payload ->> 'iconWish'), ''),
     colors[1 + ((select count(*) from projects) % 5)::int],
@@ -153,13 +174,16 @@ end $$;
 drop function if exists back_project(text, text, text, int, text[], text);
 create or replace function back_project(p_id text, p_name text, p_reach text, p_pledge int default 0, p_ways text[] default '{}', p_note text default '', p_email text default '', p_subscribe boolean default false)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare p projects; b backings; n int;
+declare p projects; b backings; n int; wait boolean := false;
   mail text := lower(trim(coalesce(nullif(trim(p_email), ''), case when looks_like_email(trim(p_reach)) then trim(p_reach) else '' end)));
 begin
   select * into p from projects where id = p_id and status = 'open';
   if not found then raise exception 'That project is not on the board.'; end if;
-  if (select count(*) from backings where project_id = p_id) < p.goal and p.until < current_date then
-    raise exception 'That project ran out of time.';
+  select count(*) into n from backings where project_id = p_id and not waitlisted;
+  if n < p.goal and p.until < current_date then raise exception 'That project ran out of time.'; end if;
+  if p.cap is not null and n >= p.cap then
+    if not p.waitlist then raise exception 'This one is full.'; end if;
+    wait := true;
   end if;
   if (select count(*) from backings where project_id = p_id and created_at > now() - interval '1 hour') >= 300 then
     raise exception 'The board is busy. Try again in a little while.';
@@ -169,19 +193,20 @@ begin
   end if;
   if mail <> '' and not looks_like_email(mail) then raise exception 'That email does not look right.'; end if;
   if p_subscribe and mail = '' then raise exception 'Add your email to hear about new projects.'; end if;
-  insert into backings (project_id, name, reach, email, pledge, ways, note)
-  values (p_id, trim(p_name), trim(p_reach), mail, greatest(0, coalesce(p_pledge, 0)), coalesce(p_ways, '{}'), coalesce(trim(p_note), ''))
+  insert into backings (project_id, name, reach, email, pledge, ways, note, waitlisted)
+  values (p_id, trim(p_name), trim(p_reach), mail, greatest(0, coalesce(p_pledge, 0)), coalesce(p_ways, '{}'), coalesce(trim(p_note), ''), wait)
   returning * into b;
   if p_subscribe then
     insert into subscribers (email, name, via) values (mail, trim(p_name), p_id)
     on conflict (email) do update set unsubscribed_at = null;
   end if;
-  select count(*) into n from backings where project_id = p_id;
-  if n >= p.goal and p.sent_at is null then
+  select count(*) into n from backings where project_id = p_id and not waitlisted;
+  -- Only an all-or-nothing project has a moment where it "goes".
+  if p.mode = 'threshold' and n >= p.goal and p.sent_at is null then
     update projects set sent_at = now() where id = p_id;
     insert into outbox (kind, project_id) values ('sent', p_id);
   end if;
-  return jsonb_build_object('token', b.token, 'count', n);
+  return jsonb_build_object('token', b.token, 'count', n, 'waitlisted', wait);
 end $$;
 
 -- One click out of the list. The token comes from the link at the bottom of every note.
@@ -194,16 +219,23 @@ end $$;
 
 create or replace function unback(p_token uuid) returns boolean
 language plpgsql security definer set search_path = public as $$
+declare gone backings; p projects;
 begin
-  delete from backings where token = p_token;
-  return found;
+  delete from backings where token = p_token returning * into gone;
+  if not found then return false; end if;
+  -- A spot opened: the neighbor who has waited longest gets it.
+  select * into p from projects where id = gone.project_id;
+  if not gone.waitlisted and p.cap is not null and (select count(*) from backings where project_id = p.id and not waitlisted) < p.cap then
+    update backings set waitlisted = false where id = (select id from backings where project_id = p.id and waitlisted order by created_at limit 1);
+  end if;
+  return true;
 end $$;
 
 -- Who is in, for the people allowed to know.
 create or replace function backers_of(p_id text) returns jsonb
 language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_agg(jsonb_build_object('name', b.name, 'reach', b.reach, 'pledge', b.pledge, 'ways', b.ways, 'note', b.note, 'at', b.created_at)
-    order by b.created_at), '[]'::jsonb) from backings b where b.project_id = p_id
+  select coalesce(jsonb_agg(jsonb_build_object('name', b.name, 'reach', b.reach, 'pledge', b.pledge, 'ways', b.ways, 'note', b.note, 'at', b.created_at, 'waitlisted', b.waitlisted)
+    order by b.waitlisted, b.created_at), '[]'::jsonb) from backings b where b.project_id = p_id
 $$;
 revoke execute on function backers_of(text) from public, anon, authenticated;
 

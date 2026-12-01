@@ -11,6 +11,8 @@ const day = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { 
 // The same sentence the card shows: how far it has to go, or that it is going.
 function standing(p) {
   const left = Math.max(0, p.goal - p.count);
+  if (p.cap != null && p.count >= p.cap) return 'Full, with ' + p.count + ' neighbors in.' + (p.waitlist ? ' There is a waitlist.' : '');
+  if (p.mode === 'any') return (p.count ? p.count + ' in so far. ' : '') + 'It is on with whoever is in.' + (p.until ? ' Sign up by ' + day(p.until) + '.' : '');
   if (p.count >= p.goal) return p.count + ' neighbors are in. It is going.';
   if (!p.count) return 'Needs ' + p.goal + ' ' + p.unit + (p.until ? ' by ' + day(p.until) : '') + '. Be first.';
   return left + ' more ' + (p.until ? 'by ' + day(p.until) + ' ' : '') + 'and it goes. ' + p.count + ' of ' + p.goal + ' ' + p.unit + ' so far.';

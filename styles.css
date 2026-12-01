@@ -336,3 +336,34 @@ h1.name { max-width: none; }
   .wide { display: none; }
   .mark-word, .mark-sun { font-size: clamp(30px, 8.6vw, 40px); }
 }
+
+/* A little life under the cursor: buttons lift and tip, cards rise */
+.btn { transition: background .15s ease, color .15s ease, transform .18s cubic-bezier(.3, 1.6, .5, 1), box-shadow .18s ease; }
+.btn:hover { transform: translateY(-3px) rotate(-1.5deg); box-shadow: 0 8px 0 -3px var(--sun); }
+.btn-go:hover { box-shadow: 0 8px 0 -3px var(--ink); }
+.btn:active { transform: translateY(0) scale(.97); box-shadow: none; }
+.btn-in:hover { transform: none; box-shadow: none; }
+.menu-btn { transition: transform .18s cubic-bezier(.3, 1.6, .5, 1); }
+.menu-btn:hover { transform: rotate(8deg) scale(1.06); }
+.scene { transition: transform .25s cubic-bezier(.3, 1.4, .5, 1), box-shadow .25s ease; }
+.card:has(.name a:hover) .scene, .card:hover .scene { transform: translateY(-5px) rotate(-.6deg); box-shadow: 0 14px 30px rgba(27, 43, 60, .16); }
+.card:hover .badge { transform: rotate(-10deg) scale(1.08); }
+.badge { transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.tier { transition: padding-left .18s ease; }
+.tier:hover { padding-left: 10px; }
+.mark-word { transition: transform .2s cubic-bezier(.3, 1.6, .5, 1); }
+.mark:hover .mark-word { transform: rotate(-4deg) scale(1.03); }
+@media (prefers-reduced-motion: reduce) {
+  .btn, .scene, .badge, .tier, .menu-btn, .mark-word { transition: none; }
+  .btn:hover, .card:hover .scene, .card:has(.name a:hover) .scene, .card:hover .badge, .menu-btn:hover, .mark:hover .mark-word { transform: none; }
+}
+.modes { display: grid; gap: 10px; }
+.modes .check { min-height: 44px; align-items: center; }
+.modes input[type=radio] { width: 24px; height: 24px; accent-color: var(--ink); flex: none; margin: 0; }
+.legal h2 { font: 400 24px/1.15 var(--title); margin-top: 10px; }
+.legal ul { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.legal li, .legal p { font-size: 17px; line-height: 1.5; }
+.dlg-pad .quiet, .form .quiet { font-size: 14px; }
+
+/* Anything marked hidden stays hidden, whatever its layout */
+[hidden] { display: none !important; }
