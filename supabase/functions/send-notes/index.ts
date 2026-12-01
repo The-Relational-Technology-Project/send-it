@@ -1,0 +1,83 @@
+// Works through the outbox: the notes SEND IT! owes neighbors.
+//   sent: a project reached its number. Everyone who is in (and gave an email) hears it is going,
+//         and sees what else is building. Whoever floated it gets the list of who is in.
+// Sends through Resend. Until RESEND_API_KEY and NOTES_FROM are set as secrets, it does nothing
+// and leaves the outbox alone. A note more than three days late is dropped, not sent stale.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const KEY = Deno.env.get("RESEND_API_KEY") ?? "";
+const FROM = Deno.env.get("NOTES_FROM") ?? ""; // e.g. SEND IT! <hello@yourdomain>
+const SITE = (Deno.env.get("SITE_URL") ?? "https://send-it-steel.vercel.app").replace(/\/$/, "");
+
+const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ENTITIES[c]);
+const bare = (url: string) => url.replace("https://", "");
+const wrap = (body: string) =>
+  `<div style="font-family:Georgia,serif;font-size:17px;line-height:1.5;color:#1b2b3c;max-width:520px">${body}` +
+  `<p style="font-size:14px;color:#55647a;margin-top:28px">SEND IT! The Sunset neighborhood kickstarter. <a href="${SITE}" style="color:#55647a">${bare(SITE)}</a></p></div>`;
+
+async function send(to: string, subject: string, html: string): Promise<boolean> {
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${KEY}`, "content-type": "application/json" },
+    body: JSON.stringify({ from: FROM, to: [to], subject, html }),
+  });
+  if (!r.ok) console.error("resend", r.status, await r.text());
+  return r.ok;
+}
+
+async function sentNote(projectId: string): Promise<string> {
+  const { data: p } = await db.from("projects").select("*").eq("id", projectId).single();
+  if (!p) return "project gone";
+  const { data: backers } = await db.from("backings").select("name,reach,email,pledge,ways,note").eq("project_id", projectId).order("created_at");
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: open } = await db.from("projects").select("id,slug,title,goal,unit,until")
+    .eq("status", "open").neq("id", projectId).is("sent_at", null).gte("until", today).order("goal").limit(3);
+  const all = backers ?? [];
+  const link = `${SITE}/${p.slug}`;
+  const others = (open ?? []).length
+    ? `<p style="margin-top:24px"><b>Also building in the Sunset</b></p><ul style="padding-left:20px">` +
+      (open ?? []).map((o) => `<li><a href="${SITE}/${esc(o.slug)}" style="color:#b7360f">${esc(o.title)}</a>: needs ${o.goal} ${esc(o.unit)}</li>`).join("") + `</ul>`
+    : "";
+  let ok = 0, tried = 0;
+  for (const b of all.filter((x) => x.email)) {
+    tried++;
+    const html = wrap(
+      `<p>${esc(b.name)}, it's going.</p>` +
+      `<p><b>${esc(p.title)}</b> reached its number: ${all.length} of ${p.goal} ${esc(p.unit)}. ${esc(p.by_name)} will be in touch with the details.</p>` +
+      `<p><a href="${link}" style="color:#b7360f">${bare(link)}</a></p>${others}` +
+      `<p style="font-size:14px;color:#55647a">You're getting this because you counted yourself in.</p>`);
+    if (await send(b.email, `It's going: ${p.title}`, html)) ok++;
+  }
+  if (p.email) {
+    tried++;
+    const rows = all.map((b) =>
+      `<li><b>${esc(b.name)}</b>, ${esc(b.reach)}${b.pledge ? `, $${b.pledge} pledged` : ""}` +
+      `${(b.ways ?? []).length ? `, ${esc(b.ways.join(", "))}` : ""}${b.note ? `<br><i>${esc(b.note)}</i>` : ""}</li>`).join("");
+    const html = wrap(
+      `<p>${esc(p.by_name)}, it's going.</p>` +
+      `<p><b>${esc(p.title)}</b> has ${all.length} of ${p.goal} ${esc(p.unit)}. Here is everyone who is in. They are expecting to hear from you.</p>` +
+      `<ul style="padding-left:20px">${rows}</ul><p>Keep this list between you and them.</p>`);
+    if (await send(p.email, `SEND IT! ${p.title} reached its number`, html)) ok++;
+  }
+  return `${ok} of ${tried} sent`;
+}
+
+Deno.serve(async () => {
+  if (!KEY || !FROM) return Response.json({ configured: false });
+  const now = () => new Date().toISOString();
+  const cutoff = new Date(Date.now() - 3 * 864e5).toISOString();
+  await db.from("outbox").update({ done_at: now(), result: "too late to send" }).is("done_at", null).lt("created_at", cutoff);
+  const { data: due } = await db.from("outbox").select("*").is("done_at", null).order("id").limit(10);
+  const out: string[] = [];
+  for (const row of due ?? []) {
+    // Claim it first, so two runs never send the same note twice.
+    const { data: mine } = await db.from("outbox").update({ done_at: now(), result: "sending" }).eq("id", row.id).is("done_at", null).select();
+    if (!mine?.length) continue;
+    const result = row.kind === "sent" ? await sentNote(row.project_id) : "unknown kind";
+    await db.from("outbox").update({ result }).eq("id", row.id);
+    out.push(`${row.kind} ${row.project_id}: ${result}`);
+  }
+  return Response.json({ configured: true, done: out });
+});

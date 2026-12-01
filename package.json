@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "name": "send-it",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}

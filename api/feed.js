@@ -21,7 +21,7 @@ function item(p, base, now, kind) {
     ways_in: ['Count me in'].concat((p.ways || []).map((k) => WAYS[k]).filter(Boolean), p.wayCustom ? [p.wayCustom] : []),
     shared: { date: p.opened_at ? String(p.opened_at).slice(0, 10) : null, at: 'SEND IT!' },
     location: { name: 'Outer Sunset, San Francisco', neighborhood: 'Outer Sunset, San Francisco' },
-    url: base + '/#/p/' + encodeURIComponent(p.id),
+    url: base + '/' + encodeURIComponent(p.slug || p.id),
     source: { publisher: 'send-it', collected_at: now, method: 'api', license: 'CC BY 4.0' },
   };
 }

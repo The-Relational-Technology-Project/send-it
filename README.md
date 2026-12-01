@@ -11,9 +11,9 @@ A neighbor floats a project (surf lessons, a bread subscription, an ocean safety
 
 ## The look
 
-Dusk over the avenues: a peach fade at the top, stucco pastels, no boxes. Every project is a patch of sky with its name painted in it and its own board riding a wave, with a hand-drawn icon riding the board. Type is a mix on purpose: block letters for the mark and the numbers, a 70s shop-window face for project names, a typewriter for the small print.
+Dusk over the avenues: a peach fade at the top, stucco pastels, no boxes. Every project is a patch of sky over a wave, with its name painted in and a hand-drawn icon beside it. Type is a mix on purpose: block letters for the mark and the numbers, a 70s shop-window face for project names, a typewriter for the small print.
 
-- **Icons:** pick one when you float a project, or ask for a custom one and a steward has it drawn. Add more in `ICONS` in `app.js`.
+- **Icons:** pick one when you float a project, or ask for a custom one and a steward has it drawn. Add more in `icons.js`.
 - **Ways in:** whoever floats a project picks how neighbors can get in on it (buy a ticket, chip in, lend a hand, lend gear or a space, spread the word, or their own words).
 - **Photos:** optional. When there is one, it leads the project page.
 - **Small waves first:** the board lists the smallest goals first. We are learning as a community.
@@ -45,7 +45,11 @@ In production. The board lives in a small Supabase project; the site is static f
 - **Stewards** sign in with a code sent to their email (they must be in the `stewards` table). They approve projects after a quick chat, mark sent ones live, and set icons.
 - **No money moves.** Pledges are promises between neighbors.
 
-Not built yet: emails when a project is floated or sends, a way for a floater to open their project from a second device, and more languages.
+- **Every project has its own address** (`/bread`), and sharing it shows a preview card with the project's name, icon and where it stands. `api/page.js` adds the preview tags; `api/og.js` draws the picture.
+- **The list.** When a neighbor counts themselves in they can tick "Tell me when neighbors float something new". Opt in only, one click out (`/unsubscribe`).
+- **"It's going" notes.** When a project reaches its number, everyone in it who gave an email hears, and sees what else is building. Whoever floated it gets the list of who is in. `supabase/functions/send-notes` sends these through Resend; it does nothing until the `RESEND_API_KEY` and `NOTES_FROM` secrets are set on the Supabase project.
+
+Not built yet: the note to the list when something new is floated, seasonal sets, and more languages.
 
 ## How the data is kept
 
@@ -62,6 +66,8 @@ python3 -m http.server 4173
 ```
 
 - `data.js` the first five projects, used only as a fallback copy
+- `icons.js` the icons
+- `api/` the feed, project pages and preview pictures (these need Vercel, or `vercel dev`, to run)
 - `app.js` everything else
 - `styles.css` tokens at the top, retheme by editing values
 

@@ -83,25 +83,14 @@
     (board || []).forEach(add);
     return list;
   }
-  function find(id) { return all().filter(function (p) { return p.id === id; })[0]; }
+  function find(key) { return all().filter(function (p) { return p.id === key || p.slug === key; })[0]; }
+  // A project's own address, short enough to say out loud.
+  function at(p) { return '/' + encodeURIComponent(p.slug || p.id); }
+  function go(url) { if (dlg.open) dlg.close(); history.pushState(null, '', url); route(); }
   function toGo(p) { return Math.max(0, p.goal - p.count); }
 
   // Every project rides its own board. Hand-drawn glyphs on a 40x40 grid, one per kind of project.
-  var ICONS = {
-    wave: '<path d="M3 30c7 0 9-17 20-17 7 0 11 5 9 10-1-3-5-4-7-2-3 3 0 8 5 8h7"/><path d="M3 36h34"/>',
-    bread: '<path d="M6 21c-3-7 4-12 14-12s17 5 14 12v10H6z"/><path d="M14 14l3 5M20 13l3 5M26 14l3 5"/>',
-    heart: '<path d="M20 34C8 25 5 17 9 12c3-4 8-3 11 1 3-4 8-5 11-1 4 5 1 13-11 22z"/><path d="M20 17v8M16 21h8"/>',
-    music: '<circle cx="12" cy="29" r="4"/><circle cx="29" cy="25" r="4"/><path d="M16 29V10l17-4v19M16 16l17-4"/>',
-    ring: '<circle cx="20" cy="20" r="15"/><circle cx="20" cy="20" r="6.5"/><path d="M9.5 9.5l6 6M30.500 9.500l-6 6M9.500 30.500l6-6M30.500 30.500l-6-6"/>',
-    sun: '<circle cx="20" cy="20" r="7"/><path d="M20 4v5M20 31v5M4 20h5M31 20h5M8.500 8.500l3.500 3.500M28 28l3.500 3.500M8.500 31.500L12 28M28 12l3.500-3.500"/>',
-    book: '<path d="M20 11c-4-3-9-3-14-2v21c5-1 10-1 14 2 4-3 9-3 14-2V9c-5-1-10-1-14 2zM20 11v21"/>',
-    bike: '<circle cx="9" cy="26" r="6.500"/><circle cx="31" cy="26" r="6.500"/><path d="M9 26l7-13h9l6 13M16 13l5 13h-12M22 9h5M13 13h5"/>',
-    sprout: '<path d="M20 36V18M20 22c0-7-5-10-13-10 0 8 5 11 13 10zM20 18c0-7 5-11 13-11 0 8-5 12-13 11z"/>',
-    cup: '<path d="M7 14h21v9a9 9 0 01-9 9h-3a9 9 0 01-9-9zM28 17h3a4 4 0 010 8h-3M12 4c-2 2 2 3 0 6M19 4c-2 2 2 3 0 6"/>',
-    kite: '<path d="M22 4l11 12-11 14-9-14zM22 4v26M13 16h20M22 30c-2 3-6 2-8 5-1 2-4 2-6 1"/>',
-    tools: '<path d="M8 33l14-14M26 6a8 8 0 00-7 11l-2 2 4 4 2-2a8 8 0 0011-7l-5 4-4-4z"/><path d="M6 31l3 3"/>',
-  };
-  ICONS.spark = '<path d="M20 4l4 11 11 5-11 5-4 11-4-11-11-5 11-5z"/>'; // stands in while a custom icon is being drawn
+  var ICONS = window.SENDIT_ICONS;
 
   // How neighbors can get in on a project, beyond adding their name. The floater picks which apply.
   var WAYS = {
@@ -119,16 +108,15 @@
     return list;
   }
 
-  // The board rides a wave, nose down the face, and the project's icon rides the board.
-  function ride(icon) {
+  // Every card keeps its wave. The project's icon sits beside its name.
+  function wave() {
     return '<svg class="ride" viewBox="0 0 320 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">' +
       '<path class="sea" d="M0 200v-30c52-4 92-14 142-46 42-27 92-38 178-34v110z"/>' +
       '<path class="foam" d="M0 170c52-4 92-14 142-46 42-27 92-38 178-34"/>' +
-      '<g transform="translate(238 107) rotate(-24)"><path class="fin" d="M38 5l12 15 5-17z"/>' +
-      '<path class="deck" d="M-70 3c24-12 102-14 140-5-34 13-112 16-140 5z"/><path class="stripe" d="M22 7l8-13M34 6l8-13"/></g>' +
-      '<g class="glyph" transform="translate(205 42) rotate(-7 26 52) scale(1.32)">' + (ICONS[icon] || ICONS.wave) + '</g>' +
-      '<path class="sea2" d="M0 200v-14c80 4 170-6 320-40v54z"/>' +
-      '<circle class="spray" cx="300" cy="76" r="3.5"/><circle class="spray" cx="311" cy="64" r="2.5"/><circle class="spray" cx="289" cy="66" r="2"/></svg>';
+      '<path class="sea2" d="M0 200v-14c80 4 170-6 320-40v54z"/></svg>';
+  }
+  function badge(icon) {
+    return '<svg class="badge glyph" viewBox="0 0 40 40" aria-hidden="true">' + (ICONS[icon] || ICONS.wave) + '</svg>';
   }
   // Small waves first: we are learning as a community.
   function swell(p) { return p.goal <= 25 ? 'small wave' : p.goal <= 120 ? 'good-size wave' : 'big wave'; }
@@ -136,7 +124,7 @@
   // The project name is the star: big type in a patch of sky, with its board on the wave below.
   function poster(p, inner) {
     var stamp = p.status === 'live' ? '<span class="stamp stamp-live">Live</span>' : p.status === 'sent' ? '<span class="stamp">Sent</span>' : flag(p);
-    return '<div class="scene c-' + esc(p.color) + '">' + ride(p.icon) + stamp + inner + '</div>';
+    return '<div class="scene c-' + esc(p.color) + '">' + wave() + stamp + '<div class="title-row">' + badge(p.icon) + inner + '</div></div>';
   }
   function meter(p) {
     var pct = Math.min(100, Math.round((p.count / p.goal) * 100));
@@ -181,7 +169,7 @@
 
   function card(p) {
     return '<article class="card">' +
-      poster(p, '<h3 class="name"><a href="#/p/' + esc(p.id) + '">' + esc(p.title) + '</a></h3>') +
+      poster(p, '<h3 class="name"><a href="' + esc(at(p)) + '">' + esc(p.title) + '</a></h3>') +
       '<div class="under">' +
       meter(p) +
       '<p class="blurb">' + esc(p.blurb) + '</p>' +
@@ -192,7 +180,7 @@
 
   function mini(list) {
     return '<ul class="mini">' + list.map(function (p) {
-      return '<li><a class="c-' + esc(p.color) + '" href="#/p/' + esc(p.id) + '"><i></i><div><b>' + esc(p.title) + '</b><span>' +
+      return '<li><a class="c-' + esc(p.color) + '" href="' + esc(at(p)) + '"><i></i><div><b>' + esc(p.title) + '</b><span>' +
         esc(p.status === 'building' ? toGo(p) + ' more ' + p.unit : statusLine(p)) + '</span></div><em>' + p.count + ' / ' + p.goal + '</em></a></li>';
     }).join('') + '</ul>';
   }
@@ -285,10 +273,10 @@
   }
   function gift(id) {
     var p = own.filter(function (x) { return x.id === id; })[0];
-    if (!p) { location.hash = '#/'; return; }
-    var head = '<a class="back-link" href="#/">&larr; all projects</a><div class="gift"><p class="label">a gift from Knowy</p>' +
+    if (!p) { history.replaceState(null, '', '/'); return home(); }
+    var head = '<a class="back-link" href="/">&larr; all projects</a><div class="gift"><p class="label">a gift from Knowy</p>' +
       '<h1>It\'s with a steward. Here is who to talk to.</h1>' +
-      '<p class="hint"><b>' + esc(p.title) + '</b> goes up after a quick chat. While you wait: Knowy is the Outer Sunset\'s knowledge commons, kept by neighbors. It read your idea and pulled this from the neighborhood notes. A start, not the whole picture.</p>';
+      '<p class="hint"><b>' + esc(p.title) + '</b> goes up after a quick chat. Its address will be <b>' + esc(location.host + at(p)) + '</b>, yours to pass around once it is up. While you wait: Knowy is the Outer Sunset\'s knowledge commons, kept by neighbors. It read your idea and pulled this from the neighborhood notes. A start, not the whole picture.</p>';
     function show(text) {
       var b = parseBrief(text);
       var body = giftList('Talk to first', 'People who know this ground. A conversation before you build.', b.talk, 5) +
@@ -299,18 +287,18 @@
           esc(b.others.map(function (o) { return o.title.replace(/\s*\(.*$/, ''); }).join(', ')) + '. <a href="https://knowy.org">Knowy</a> can say who.</p>' : '');
       if (!body) body = '<p class="detail" style="white-space:pre-wrap">' + esc(text) + '</p>';
       app.innerHTML = head + body + '<p class="quiet">From Knowy Plover and the Outer Sunset neighbors who keep the notes. <a href="https://knowy.org/sources">Sources</a></p>' +
-        '<div class="row"><a class="btn btn-ink" href="#/">Back to the board</a><a class="btn" href="https://knowy.org" rel="noopener">Ask Knowy more</a></div></div>';
+        '<div class="row"><a class="btn btn-ink" href="/">Back to the board</a><a class="btn" href="https://knowy.org" rel="noopener">Ask Knowy more</a></div></div>';
     }
     if (state.briefs[id]) return show(state.briefs[id]);
     app.innerHTML = head + '<p class="detail" role="status">Knowy is reading the neighborhood notes…</p></div>';
     knowy('design_brief', { idea: (p.title + '. ' + p.blurb).slice(0, 600) }).then(function (text) {
       state.briefs[id] = text;
       commit();
-      if (location.hash === '#/gift/' + id) show(text);
+      if (location.pathname === '/gift/' + id) show(text);
     }).catch(function () {
-      if (location.hash !== '#/gift/' + id) return;
+      if (location.pathname !== '/gift/' + id) return;
       app.innerHTML = head + '<p class="note">Knowy did not answer just now. Your project is still with a steward.</p>' +
-        '<div class="row"><button class="btn btn-ink" type="button" data-regift>Try again</button><a class="btn" href="#/">Back to the board</a></div></div>';
+        '<div class="row"><button class="btn btn-ink" type="button" data-regift>Try again</button><a class="btn" href="/">Back to the board</a></div></div>';
     });
     document.title = 'A gift from Knowy · SEND IT!';
   }
@@ -333,7 +321,7 @@
           return '<div class="q"><h3>' + esc(p.title) + '</h3><p>' + esc(p.blurb) + '</p>' +
             (p.iconWish ? '<p class="by">icon request: ' + esc(p.iconWish) + '</p>' : '') +
             (p.photo ? '<p class="by">photo attached</p>' : '') +
-            (p.floatedByMe ? '<p><a href="#/gift/' + esc(p.id) + '">Your gift from Knowy: who to talk to and who to send it to</a></p>' : '') +
+            (p.floatedByMe ? '<p><a href="/gift/' + esc(p.id) + '">Your gift from Knowy: who to talk to and who to send it to</a></p>' : '') +
             (isSteward && p.iconWish ? '<label class="f">Put an icon on their board<select data-icon="' + esc(p.id) + '"><option value="">Choose one</option>' +
               Object.keys(ICONS).map(function (k) { return '<option>' + k + '</option>'; }).join('') + '</select></label>' : '') +
             '<p class="by">' + esc(p.by) + ' needs ' + p.goal + ' ' + esc(p.unit) +
@@ -362,14 +350,18 @@
     document.title = 'SEND IT! The Sunset neighborhood kickstarter';
   }
 
-  function project(id) {
-    var p = find(id);
-    if (!p) { location.hash = '#/'; return; }
+  function project(key) {
+    var p = find(key);
+    if (!p) {
+      app.innerHTML = '<a class="back-link" href="/">&larr; all projects</a><p class="detail">Nothing at this address. It may have come down, or the link lost a letter.</p>';
+      return;
+    }
+    if (p.slug && key !== p.slug) history.replaceState(null, '', at(p));
     var ways = [{ key: '', label: 'Count me in', hint: 'Add your name. This is what moves the number.' }].concat(waysOf(p));
     var rest = others(p.id, 3);
     var mine = state.backed[p.id];
     var open = p.status !== 'pending' && p.status !== 'missed';
-    app.innerHTML = '<a class="back-link" href="#/">&larr; all projects</a>' +
+    app.innerHTML = '<a class="back-link" href="/">&larr; all projects</a>' +
       '<div class="hero' + (p.photo ? ' has-photo' : '') + '">' +
       (p.photo ? '<figure class="photo"><img src="' + esc(p.photo) + '" alt="Photo for ' + esc(p.title) + ', from ' + esc(p.by) + '"></figure>' : '') +
       poster(p, '<h1 class="name">' + esc(p.title) + '</h1>') + '</div>' +
@@ -394,7 +386,7 @@
         (p.backers.length ? '<ul class="mini plain">' + p.backers.map(function (b) {
           return '<li><a><div><b>' + esc(b.name) + ' · ' + esc(b.reach) + '</b><span>' + esc([b.pledge ? '$' + b.pledge + ' pledged' : ''].concat(b.ways || [], b.note ? ['"' + b.note + '"'] : []).filter(Boolean).join(' · ')) + '</span></div></a></li>';
         }).join('') + '</ul>' : '<p class="hint">Nobody yet. Pass it on.</p>') + '</div>' : '') +
-      '<div class="print-only"><p class="flyer-cta">Count yourself in:</p><p class="flyer-url">' + esc(location.host + location.pathname + '#/p/' + p.id) + '</p>' +
+      '<div class="print-only"><p class="flyer-cta">Count yourself in:</p><p class="flyer-url">' + esc(location.host + at(p)) + '</p>' +
       (rest.length ? '<p class="left">Also building in the Sunset</p>' + mini(rest) : '') +
       '<p class="quiet">SEND IT! The Sunset neighborhood kickstarter.</p></div>' +
       '</div></article>' +
@@ -406,14 +398,14 @@
   var pendingPhoto = '';
   function floatForm() {
     pendingPhoto = '';
-    app.innerHTML = '<a class="back-link" href="#/">&larr; all projects</a>' +
+    app.innerHTML = '<a class="back-link" href="/">&larr; all projects</a>' +
       '<form class="form" id="float" novalidate><h1>Float a project</h1>' +
       '<p class="hint">Anything you would do if enough neighbors were in. Small is the point: five people on a porch counts. A steward reaches out for a quick chat, then it goes up.</p>' +
-      '<div class="preview" aria-hidden="true"><div class="scene c-kelp"><span id="pv-ride">' + ride('wave') + '</span><p class="name" id="pv-name">Your project</p></div>' +
+      '<div class="preview" aria-hidden="true"><div class="scene c-kelp">' + wave() + '<div class="title-row"><span id="pv-icon">' + badge('wave') + '</span><p class="name" id="pv-name">Your project</p></div></div>' +
       '<p id="pv-need" class="meter"><b>Be first.</b> Needs 20 neighbors</p></div>' +
       '<label class="f">What is it?<input type="text" name="title" maxlength="70" required placeholder="A tool library on 46th"></label>' +
       '<label class="f">Say a little more<textarea name="blurb" maxlength="400" required placeholder="What happens, who it is for, what backing means."></textarea></label>' +
-      '<fieldset class="icons"><legend>What rides your board?</legend>' + Object.keys(ICONS).filter(function (k) { return k !== 'spark'; }).map(function (k, i) {
+      '<fieldset class="icons"><legend>Pick an icon</legend>' + Object.keys(ICONS).filter(function (k) { return k !== 'spark'; }).map(function (k, i) {
         return '<label title="' + k + '"><input type="radio" name="icon" value="' + k + '"' + (i ? '' : ' checked') + '><span class="sr">' + k + '</span><svg class="glyph" viewBox="0 0 40 40" aria-hidden="true">' + ICONS[k] + '</svg></label>';
       }).join('') +
       '<label class="ask"><input type="radio" name="icon" value="ask"><span>Ask for a custom one</span></label></fieldset>' +
@@ -434,7 +426,7 @@
       '<div class="two"><label class="f">Your name<input type="text" name="by" maxlength="40" required autocomplete="name" value="' + esc(state.me.name || '') + '"></label>' +
       '<label class="f">How to reach you<input type="text" name="reach" maxlength="80" required placeholder="Phone or email" value="' + esc(state.me.reach || '') + '"></label></div>' +
       '<p class="err" role="alert" hidden></p>' +
-      '<div class="row"><button class="btn btn-go" type="submit">Send to a steward</button><a class="btn" href="#/">Never mind</a></div></form>';
+      '<div class="row"><button class="btn btn-go" type="submit">Send to a steward</button><a class="btn" href="/">Never mind</a></div></form>';
     document.title = 'Float a project · SEND IT!';
   }
 
@@ -470,12 +462,14 @@
     dlg.innerHTML = '<form class="dlg-pad" id="back" novalidate><h2 id="dlg-title">Count me in</h2>' +
       '<p><strong>' + esc(p.title) + '.</strong> ' + esc(p.by) + ' sees your name and how to reach you. Nobody else does.</p>' +
       '<label class="f">Your name<input type="text" name="name" maxlength="40" required autocomplete="name" value="' + esc(state.me.name || '') + '"></label>' +
-      '<label class="f">How to reach you <small>Email or phone, so ' + esc(p.by) + ' can tell you when it goes.</small>' +
+      '<label class="f">Email or phone <small>So ' + esc(p.by) + ' can tell you when it goes.</small>' +
       '<input type="text" name="reach" maxlength="80" required value="' + esc(state.me.reach || '') + '"></label>' +
       (waysOf(p).length ? '<fieldset class="chips"><legend>Also, if you want</legend>' + waysOf(p).map(function (w) {
         return '<label><input type="checkbox" name="way_' + esc(w.key) + '" value="' + esc(w.label) + '"><span>' + esc(w.label) + '</span></label>';
       }).join('') + '</fieldset>' : '') +
       (waysOf(p).some(function (w) { return w.key === 'money'; }) ? '<label class="f" id="pledge" hidden>How much would you chip in? <small>A pledge in dollars. Nothing is charged here.</small><input type="number" name="pledge" min="0" max="10000" inputmode="numeric" placeholder="20"></label>' : '') +
+      '<label class="check"><input type="checkbox" name="subscribe"><span>Tell me when neighbors float something new <small>A short note now and then. One click to stop.</small></span></label>' +
+      '<label class="f" id="list-email" hidden>Your email, for those notes<input type="text" name="email" inputmode="email" autocomplete="email" maxlength="80" value="' + esc(state.me.email || '') + '"></label>' +
       '<label class="f">A note for ' + esc(p.by) + ' <small>Optional. A question, an idea, who you would bring.</small><textarea name="note" maxlength="300" style="min-height:64px"></textarea></label>' +
       '<p class="err" role="alert" hidden></p>' +
       '<div class="row"><button class="btn btn-go" type="submit">I\'m in</button><button class="btn" type="button" data-close>Not now</button></div>' +
@@ -485,9 +479,12 @@
     if (box) { box.checked = true; syncBack(f); }
   }
 
+  function isEmail(v) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v).trim()); }
   function syncBack(f) {
     var row = f.querySelector('#pledge');
     if (row) row.hidden = !(f.elements.way_money && f.elements.way_money.checked);
+    // Only ask for an email when they want the notes and did not already give one.
+    f.querySelector('#list-email').hidden = !(f.elements.subscribe.checked && !isEmail(f.elements.reach.value));
   }
 
   function backed(id) {
@@ -505,7 +502,7 @@
 
   function share(id, btn) {
     var p = find(id);
-    var url = location.origin + location.pathname + '#/p/' + p.id;
+    var url = location.origin + at(p);
     var text = p.status === 'building'
       ? p.title + '. ' + toGo(p) + ' more ' + p.unit + ' and it goes.'
       : p.title + ' is happening in the Sunset.';
@@ -577,9 +574,11 @@
       if (!d.name || !d.reach) return fail(f, 'A name and a way to reach you, so this is a real yes.');
       var ways = Object.keys(d).filter(function (k) { return k.indexOf('way_') === 0; }).map(function (k) { return d[k]; });
       var pledge = d.way_money && Number(d.pledge) > 0 ? Math.round(Number(d.pledge)) : 0;
+      var listEmail = isEmail(d.reach) ? d.reach : d.email || '';
+      if (d.subscribe === 'on' && !isEmail(listEmail)) return fail(f, 'Add your email to hear about new projects, or untick the box.');
       busy(f, true);
-      call('back_project', { p_id: d.id, p_name: d.name, p_reach: d.reach, p_pledge: pledge, p_ways: ways, p_note: d.note || '' }).then(function (r) {
-        state.me = { name: d.name, reach: d.reach };
+      call('back_project', { p_id: d.id, p_name: d.name, p_reach: d.reach, p_pledge: pledge, p_ways: ways, p_note: d.note || '', p_email: d.subscribe === 'on' ? listEmail : '', p_subscribe: d.subscribe === 'on' }).then(function (r) {
+        state.me = { name: d.name, reach: d.reach, email: listEmail };
         state.backed[d.id] = { token: r.token, name: d.name, pledge: pledge, ways: ways };
         commit();
         return load();
@@ -603,7 +602,7 @@
         state.me = { name: d.by, reach: d.reach };
         state.keys.push(r.key);
         commit();
-        return load().then(function () { location.hash = '#/gift/' + r.id; });
+        return load().then(function () { go('/gift/' + r.id); });
       }).catch(oops);
     } else if (fid === 'signin') {
       var email = (d.email || '').toLowerCase(), row = f.querySelector('#code-row');
@@ -635,7 +634,7 @@
     var ask = f.elements.icon.value === 'ask';
     document.getElementById('wish').hidden = !ask;
     document.getElementById('pv-name').textContent = f.elements.title.value.trim() || 'Your project';
-    document.getElementById('pv-ride').innerHTML = ride(ask ? 'spark' : f.elements.icon.value);
+    document.getElementById('pv-icon').innerHTML = badge(ask ? 'spark' : f.elements.icon.value);
     document.getElementById('pv-need').innerHTML = '<b>Be first.</b> Needs ' + esc(parseInt(f.elements.goal.value, 10) || 20) + ' ' + esc(f.elements.unit.value.trim() || 'neighbors');
   });
 
@@ -644,23 +643,56 @@
     state.session = null; commit(); reload();
   });
 
+  // One click out of the list, from the link at the bottom of a note.
+  function unsubscribeView() {
+    var t = new URLSearchParams(location.search).get('t') || '';
+    app.innerHTML = '<p class="detail" role="status">Taking you off the list…</p>';
+    call('unsubscribe', { p_token: t }).then(function () {
+      app.innerHTML = '<div class="gift"><h1>You are off the list.</h1><p class="detail">No more notes about new projects. Anything you counted yourself in on still stands.</p><div class="row"><a class="btn btn-ink" href="/">Back to the board</a></div></div>';
+    }, function () {
+      app.innerHTML = '<div class="gift"><h1>That link did not work.</h1><p class="detail">Reply to any note from us and a steward will take you off by hand.</p><div class="row"><a class="btn btn-ink" href="/">Back to the board</a></div></div>';
+    });
+  }
+
+  function view() {
+    var p = location.pathname;
+    return p === '/' || p === '/index.html' ? 'home' : p === '/float' ? 'float' : p.indexOf('/gift/') === 0 ? 'gift' : p === '/unsubscribe' ? 'unsubscribe' : 'project';
+  }
   function render() {
-    var h = location.hash || '#/';
+    var v = view(), p = location.pathname;
     roleBtn.textContent = steward() ? 'Steward desk is open. Sign out' : 'Steward sign in';
-    document.body.dataset.view = h.indexOf('#/p/') === 0 ? 'project' : h === '#/float' ? 'float' : h.indexOf('#/gift/') === 0 ? 'gift' : 'home';
+    document.body.dataset.view = v;
     if (!board) { app.innerHTML = '<p class="detail" role="status">Paddling out…</p>'; return; }
-    if (h.indexOf('#/p/') === 0) project(decodeURIComponent(h.slice(4)));
-    else if (h === '#/float') floatForm();
-    else if (h.indexOf('#/gift/') === 0) gift(decodeURIComponent(h.slice(7)));
+    if (v === 'project') project(decodeURIComponent(p.slice(1)));
+    else if (v === 'float') floatForm();
+    else if (v === 'gift') gift(decodeURIComponent(p.slice(6)));
+    else if (v === 'unsubscribe') unsubscribeView();
     else home();
   }
-  window.addEventListener('hashchange', function () {
-    var h = location.hash;
-    if (dlg.open) dlg.close();
+  function route() {
+    var here = location.pathname, v = view();
     render(); window.scrollTo(0, 0); app.focus({ preventScroll: true });
     // Counts move while you are away: pick up the latest whenever you come back to the board or a project.
-    if (h !== '#/float' && h.indexOf('#/gift/') !== 0) load().then(function () { if (location.hash === h && !dlg.open) render(); });
+    if (v === 'home' || v === 'project') load().then(function () { if (location.pathname === here && !dlg.open) render(); });
+  }
+  window.addEventListener('popstate', function () { if (dlg.open) dlg.close(); route(); });
+  // Links inside the site change the page without a reload.
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target.closest('a[href^="/"]');
+    if (!a || a.target || a.hasAttribute('download')) return;
+    e.preventDefault();
+    go(a.getAttribute('href'));
   });
+  // Old links looked like /#/p/bread. Send them to the new address.
+  function oldLink() {
+    var m = location.hash.match(/^#\/(p\/|gift\/)?(.*)$/);
+    if (!m) return false;
+    history.replaceState(null, '', m[1] === 'p/' ? '/' + m[2] : m[1] === 'gift/' ? '/gift/' + m[2] : m[2] === 'float' ? '/float' : '/');
+    return true;
+  }
+  window.addEventListener('hashchange', function () { if (oldLink()) route(); });
+  oldLink();
   render();
   reload();
 })();

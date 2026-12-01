@@ -1,8 +1,17 @@
 {
+  "functions": {
+    "api/page.js": { "includeFiles": "index.html" },
+    "api/og.js": { "includeFiles": "fonts/**" }
+  },
   "rewrites": [
     { "source": "/dreams", "destination": "/api/feed?r=dreams" },
     { "source": "/plans", "destination": "/api/feed?r=plans" },
     { "source": "/meta", "destination": "/api/feed?r=meta" },
-    { "source": "/.well-known/neighborhood", "destination": "/api/feed?r=well-known" }
+    { "source": "/.well-known/neighborhood", "destination": "/api/feed?r=well-known" },
+    { "source": "/og/:slug", "destination": "/api/og?slug=:slug" },
+    { "source": "/float", "destination": "/index.html" },
+    { "source": "/unsubscribe", "destination": "/index.html" },
+    { "source": "/gift/:id", "destination": "/index.html" },
+    { "source": "/:slug", "destination": "/api/page?slug=:slug" }
   ]
 }
