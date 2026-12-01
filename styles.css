@@ -425,3 +425,8 @@ h1.name { font-size: clamp(28px, 7cqw, 56px); }
 @media (prefers-reduced-motion: reduce) { .ghost { transition: none; } .card:hover .ghost { transform: rotate(-12deg); } }
 @media (hover: none) { .card:hover .ghost { transform: rotate(-12deg); } }
 @media print { .ghost { display: none; } }
+
+/* A sixth card color, and more air between the header and the projects */
+.c-lilac { --c: #d9cdee; }
+.top { padding-bottom: 30px; }
+@media (min-width: 760px) { .top { padding-bottom: 44px; } }

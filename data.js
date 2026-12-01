@@ -5,6 +5,14 @@
 // A window beats rolling: a date is what gets neighbors to say yes.
 var SEED = [
   {
+    id: 'books', slug: 'second-century-book-club',
+    title: 'Second Century Book Club',
+    blurb: 'A book club for the classics. Every book is at least 100 years old.',
+    detail: 'One classic a month, each at least a hundred years old, read together in a neighbor\'s living room or a cafe. Ten readers makes a circle worth keeping. Backing means you would come to the first one.',
+    by: 'Josh', unit: 'readers', goal: 10, color: 'lilac', icon: 'book', until: '2027-01-31',
+    ways: ['gear', 'help'], hints: { gear: 'A living room or a cafe table.', help: 'Pick a book and lead a night.' },
+  },
+  {
     id: 'bread',
     title: 'Sunset bread, delivered to your door',
     blurb: 'A weekly loaf baked in the neighborhood and dropped on your step by bike.',

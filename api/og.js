@@ -6,7 +6,7 @@ const ICONS = require('../icons.js');
 const { standing, board } = require('./page.js');
 
 const FONTS = ['Caprasimo-Regular.ttf', 'BowlbyOne-Regular.ttf'].map((f) => path.join(__dirname, '..', 'fonts', f));
-const SKY = { sun: '#f6dc8c', kelp: '#bfe1d3', ink: '#bcd6ea', poppy: '#f6c6b2', rose: '#edbccb' };
+const SKY = { sun: '#f6dc8c', kelp: '#bfe1d3', ink: '#bcd6ea', poppy: '#f6c6b2', rose: '#edbccb', lilac: '#d9cdee' };
 const INK = '#1b2b3c';
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
