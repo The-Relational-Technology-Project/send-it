@@ -397,3 +397,31 @@ html[lang^=zh] { --title: 'Caprasimo', 'Noto Serif TC', 'PingFang TC', 'Microsof
 html[lang^=zh] .name, html[lang^=zh] h1, html[lang^=zh] h2 { font-weight: 700; letter-spacing: 0; }
 html[lang^=zh] .stats span, html[lang^=zh] .sec-head h2, html[lang^=zh] .label { letter-spacing: .04em; }
 @media print { .lang { display: none; } }
+
+/* Cards, take three: the name and the icon carry the card. The wave is a ripple at the foot. */
+.scene { aspect-ratio: auto; min-height: 168px; padding: 20px 20px 46px; display: flex; flex-direction: column; justify-content: flex-start; }
+.hero .scene { aspect-ratio: auto; min-height: 200px; max-height: none; padding: 24px 24px 54px; }
+.ride { inset: auto 0 0 0; width: 100%; height: 22px; }
+.sea { fill: color-mix(in srgb, var(--c) 62%, var(--sea)); }
+.ghost { position: absolute; right: -26px; bottom: -22px; width: 190px; height: 190px; transform: rotate(-12deg); opacity: .13; pointer-events: none; transition: transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+.ghost * { stroke-width: 2.2; fill: none; }
+.card:hover .ghost { transform: rotate(-4deg) scale(1.06); }
+.title-row { max-width: 100%; align-items: center; gap: 14px; margin-top: auto; margin-bottom: auto; }
+.stamp { align-self: flex-start; }
+.badge { width: 72px; height: 72px; padding: 13px; box-shadow: 0 0 0 3px var(--ink); }
+.badge * { stroke-width: 2.9; }
+.name, .title-row .name { font-size: clamp(25px, 8.6cqw, 38px); line-height: 1.04; padding-top: 0; }
+h1.name { font-size: clamp(28px, 7cqw, 56px); }
+.hero .badge { width: 88px; height: 88px; padding: 16px; }
+.hero .ghost { width: 260px; height: 260px; right: -30px; bottom: -40px; }
+#pv-ghost { display: contents; }
+@media (min-width: 860px) {
+  .hero .scene { min-height: 260px; padding: 34px 36px 64px; }
+  .hero .badge { width: 112px; height: 112px; padding: 21px; }
+  .hero .title-row { gap: 24px; max-width: 82%; }
+  .hero .ghost { width: 380px; height: 380px; right: -20px; bottom: -70px; }
+  .hero .ride { height: 30px; }
+}
+@media (prefers-reduced-motion: reduce) { .ghost { transition: none; } .card:hover .ghost { transform: rotate(-12deg); } }
+@media (hover: none) { .card:hover .ghost { transform: rotate(-12deg); } }
+@media print { .ghost { display: none; } }

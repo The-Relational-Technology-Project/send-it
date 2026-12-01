@@ -22,31 +22,31 @@ function lines(text, size) {
   return out;
 }
 function fit(text) {
-  for (const size of [84, 72, 62, 54]) { const l = lines(text, size); if (l.length <= 3) return { size, l }; }
-  const l = lines(text, 54).slice(0, 3); l[2] = l[2].replace(/.{0,2}$/, '…');
-  return { size: 54, l };
+  for (const size of [92, 78, 66, 56]) { const l = lines(text, size); if (l.length <= 3) return { size, l }; }
+  const l = lines(text, 56).slice(0, 3); l[2] = l[2].replace(/.{0,2}$/, '…');
+  return { size: 56, l };
 }
 
 function draw(p) {
   const title = p ? p.title : 'The Sunset neighborhood kickstarter';
   const line = p ? standing(p) : 'Count yourself in on a neighbor\'s project. When enough of us are in, it goes.';
   const { size, l } = fit(title);
-  const top = 150;
-  const text = l.map((t, i) => '<text x="210" y="' + (top + i * size * 1.08) + '" font-family="Caprasimo" font-size="' + size + '" fill="' + INK + '">' + esc(t) + '</text>').join('');
+  const top = 190;
+  const text = l.map((t, i) => '<text x="228" y="' + (top + i * size * 1.08) + '" font-family="Caprasimo" font-size="' + size + '" fill="' + INK + '">' + esc(t) + '</text>').join('');
   const lineY = top + (l.length - 1) * size * 1.08 + 58;
   // Where it stands, in block letters, on up to two lines.
   const words = line.split(/\s+/), rows = [''];
   for (const w of words) { const c = rows[rows.length - 1]; if (c && (c + ' ' + w).length > 44) rows.push(w); else rows[rows.length - 1] = c ? c + ' ' + w : w; }
-  const standingText = rows.slice(0, 2).map((t, i) => '<text x="212" y="' + (lineY + i * 36) + '" font-family="Bowlby One" font-size="25" fill="' + INK + '">' + esc(t) + '</text>').join('');
+  const standingText = rows.slice(0, 2).map((t, i) => '<text x="230" y="' + (lineY + i * 36) + '" font-family="Bowlby One" font-size="25" fill="' + INK + '">' + esc(t) + '</text>').join('');
   return '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">' +
     '<rect width="1200" height="630" fill="' + (SKY[p && p.color] || SKY.poppy) + '"/>' +
-    // the wave, the same curve as the cards
-    '<g transform="translate(0 -20) scale(3.75)"><path fill="#4f93a0" d="M0 200v-30c52-4 92-14 142-46 42-27 92-38 178-34v110z"/>' +
-    '<path fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" d="M0 170c52-4 92-14 142-46 42-27 92-38 178-34"/>' +
-    '<path fill="#2f6f7e" d="M0 200v-14c80 4 170-6 320-40v54z"/></g>' +
+    // the icon again, huge and faint, running off the corner
+    '<g transform="translate(760 200) rotate(-12) scale(11)" fill="none" stroke="' + INK + '" stroke-opacity=".12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[p && p.icon] || ICONS.wave) + '</g>' +
+    // a ripple along the foot
+    '<g transform="translate(0 560) scale(3.75 2.95)"><path fill="' + INK + '" fill-opacity=".2" d="M0 24V13c20-9 40-9 60-2s40 9 60 2 40-9 60-2 40 9 60 2 40-9 60-2 20 6 20 6v9z"/></g>' +
     // the icon beside the name
-    '<circle cx="118" cy="' + (top - size * 0.3) + '" r="62" fill="#fbf9f2"/>' +
-    '<g transform="translate(' + (118 - 42) + ' ' + (top - size * 0.3 - 42) + ') scale(2.1)" fill="none" stroke="' + INK + '" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[p && p.icon] || ICONS.wave) + '</g>' +
+    '<circle cx="124" cy="' + (top - size * 0.3) + '" r="70" fill="#fbf9f2" stroke="' + INK + '" stroke-width="5"/>' +
+    '<g transform="translate(' + (124 - 48) + ' ' + (top - size * 0.3 - 48) + ') scale(2.4)" fill="none" stroke="' + INK + '" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[p && p.icon] || ICONS.wave) + '</g>' +
     text +
     standingText +
     // the mark, sitting on the water

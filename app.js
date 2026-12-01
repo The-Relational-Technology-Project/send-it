@@ -170,12 +170,14 @@
     return list;
   }
 
-  // Every card keeps its wave. The project's icon sits beside its name.
+  // What makes a project its own is its name and its icon. The wave is only a ripple along the bottom edge.
   function wave() {
-    return '<svg class="ride" viewBox="0 0 320 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">' +
-      '<path class="sea" d="M0 200v-30c52-4 92-14 142-46 42-27 92-38 178-34v110z"/>' +
-      '<path class="foam" d="M0 170c52-4 92-14 142-46 42-27 92-38 178-34"/>' +
-      '<path class="sea2" d="M0 200v-14c80 4 170-6 320-40v54z"/></svg>';
+    return '<svg class="ride" viewBox="0 0 320 24" preserveAspectRatio="none" aria-hidden="true">' +
+      '<path class="sea" d="M0 24V13c20-9 40-9 60-2s40 9 60 2 40-9 60-2 40 9 60 2 40-9 60-2 20 6 20 6v9z"/></svg>';
+  }
+  // The icon again, huge and faint, running off the corner: every card gets its own silhouette.
+  function ghost(icon) {
+    return '<svg class="ghost glyph" viewBox="0 0 40 40" aria-hidden="true">' + (ICONS[icon] || ICONS.wave) + '</svg>';
   }
   function badge(icon) {
     return '<svg class="badge glyph" viewBox="0 0 40 40" aria-hidden="true">' + (ICONS[icon] || ICONS.wave) + '</svg>';
@@ -184,7 +186,7 @@
   function poster(p, inner) {
     var stamp = p.status === 'live' ? '<span class="stamp stamp-live">Live</span>' : full(p) ? '<span class="stamp stamp-flag">Full</span>'
       : p.status === 'sent' ? '<span class="stamp">Sent</span>' : p.mode === 'any' && made(p) ? '<span class="stamp">It\'s on</span>' : flag(p);
-    return '<div class="scene c-' + esc(p.color) + '">' + wave() + stamp + '<div class="title-row">' + badge(p.icon) + inner + '</div></div>';
+    return '<div class="scene c-' + esc(p.color) + '">' + ghost(p.icon) + wave() + stamp + '<div class="title-row">' + badge(p.icon) + inner + '</div></div>';
   }
   function meter(p) {
     var any = p.mode === 'any', spots = p.cap != null && (any || made(p)), text, of = spots ? p.cap : any ? 0 : p.goal;
@@ -441,7 +443,7 @@
     app.innerHTML = '<a class="back-link" href="/">&larr; all projects</a>' +
       '<form class="form" id="float" novalidate><h1>Float a project</h1>' +
       '<p class="hint">A steward reaches out for a quick chat, then it goes up.</p>' +
-      '<div class="preview" aria-hidden="true"><div class="scene c-kelp">' + wave() + '<div class="title-row"><span id="pv-icon">' + badge('wave') + '</span><p class="name" id="pv-name">Your project</p></div></div>' +
+      '<div class="preview" aria-hidden="true"><div class="scene c-kelp"><span id="pv-ghost">' + ghost('wave') + '</span>' + wave() + '<div class="title-row"><span id="pv-icon">' + badge('wave') + '</span><p class="name" id="pv-name">Your project</p></div></div>' +
       '<p id="pv-need" class="meter"><b>Be first.</b> Needs 20 neighbors</p></div>' +
       '<label class="f">What is it?<input type="text" name="title" maxlength="70" required placeholder="A tool library on 46th"></label>' +
       '<label class="f">Say a little more<textarea name="blurb" maxlength="400" required placeholder="What happens, who it is for, what backing means."></textarea></label>' +
@@ -700,6 +702,7 @@
     document.getElementById('wish').hidden = !ask;
     document.getElementById('pv-name').textContent = f.elements.title.value.trim() || 'Your project';
     document.getElementById('pv-icon').innerHTML = badge(ask ? 'spark' : f.elements.icon.value);
+    document.getElementById('pv-ghost').innerHTML = ghost(ask ? 'spark' : f.elements.icon.value);
     var anyone = f.elements.mode.value === 'any';
     f.elements.goal.hidden = anyone;
     document.getElementById('need-lead').textContent = anyone ? 'It\'s for' : 'It goes when';

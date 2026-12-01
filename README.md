@@ -13,7 +13,7 @@ A neighbor floats a project (surf lessons, a bread subscription, an ocean safety
 
 ## The look
 
-Dusk over the avenues: a peach fade at the top, stucco pastels, no boxes. Every project is a patch of sky over a wave, with its name painted in and a hand-drawn icon beside it. Type is a mix on purpose: block letters for the mark and the numbers, a 70s shop-window face for project names, a typewriter for the small print.
+Dusk over the avenues: a peach fade at the top, stucco pastels, no boxes. Every project is a block of pastel with its name painted in, a hand-drawn icon beside it, and the same icon again, huge and faint, running off the corner. A ripple runs along the foot of each card. Type is a mix on purpose: block letters for the mark and the numbers, a 70s shop-window face for project names, a typewriter for the small print.
 
 - **Icons:** pick one when you float a project, or ask for a custom one and a steward has it drawn. Add more in `icons.js`.
 - **Ways in:** whoever floats a project picks how neighbors can get in on it (buy a ticket, chip in, lend a hand, lend gear or a space, spread the word, or their own words).
