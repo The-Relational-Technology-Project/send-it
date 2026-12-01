@@ -96,7 +96,7 @@ create or replace function make_slug(title text) returns text
 language plpgsql security definer set search_path = public as $$
 declare base text := trim(both '-' from left(regexp_replace(lower(title), '[^a-z0-9]+', '-', 'g'), 40)); s text; n int := 1;
 begin
-  if base = '' or base = any (array['float','gift','dreams','plans','meta','api','p','unsubscribe','steward','about','contact','privacy','terms','og','index','fonts']) then base := 'project-' || base; end if;
+  if base = '' or base = any (array['float','gift','dreams','plans','meta','api','p','unsubscribe','steward','about','contact','privacy','terms','mine','og','index','fonts']) then base := 'project-' || base; end if;
   s := base;
   while exists (select 1 from projects where slug = s) loop n := n + 1; s := base || '-' || n; end loop;
   return s;
@@ -234,7 +234,7 @@ end $$;
 -- Who is in, for the people allowed to know.
 create or replace function backers_of(p_id text) returns jsonb
 language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_agg(jsonb_build_object('name', b.name, 'reach', b.reach, 'pledge', b.pledge, 'ways', b.ways, 'note', b.note, 'at', b.created_at, 'waitlisted', b.waitlisted)
+  select coalesce(jsonb_agg(jsonb_build_object('name', b.name, 'reach', b.reach, 'email', b.email, 'pledge', b.pledge, 'ways', b.ways, 'note', b.note, 'at', b.created_at, 'waitlisted', b.waitlisted)
     order by b.waitlisted, b.created_at), '[]'::jsonb) from backings b where b.project_id = p_id
 $$;
 revoke execute on function backers_of(text) from public, anon, authenticated;
@@ -242,7 +242,7 @@ revoke execute on function backers_of(text) from public, anon, authenticated;
 -- A floater's own projects, by the private keys their browser kept. Includes who is in.
 create or replace function mine(keys uuid[]) returns jsonb
 language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_agg(project_public(p) || jsonb_build_object('passed', p.status = 'passed', 'iconWish', p.icon_wish, 'backers', backers_of(p.id))
+  select coalesce(jsonb_agg(project_public(p) || jsonb_build_object('passed', p.status = 'passed', 'iconWish', p.icon_wish, 'key', p.manage_token, 'backers', backers_of(p.id))
     order by p.created_at desc), '[]'::jsonb)
   from projects p where p.manage_token = any (keys)
 $$;
@@ -260,7 +260,11 @@ create or replace function steward_set(p_id text, action text, value text defaul
 language plpgsql security definer set search_path = public as $$
 begin
   if not is_steward() then raise exception 'Stewards only.'; end if;
-  if action = 'approve' then update projects set status = 'open', opened_at = now() where id = p_id and status = 'pending';
+  if action = 'approve' then
+    update projects set status = 'open', opened_at = now() where id = p_id and status = 'pending';
+    -- Tell the floater it is up, with their private link to who is in.
+    if found then insert into outbox (kind, project_id) values ('approved', p_id); return true; end if;
+    return false;
   elsif action = 'pass' then update projects set status = 'passed' where id = p_id;
   elsif action = 'live' then update projects set live = true where id = p_id;
   elsif action = 'icon' then update projects set icon = value, icon_wish = '' where id = p_id;

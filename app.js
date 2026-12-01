@@ -253,7 +253,8 @@
     if (!p) { history.replaceState(null, '', '/'); return home(); }
     var head = '<a class="back-link" href="/">&larr; all projects</a><div class="gift"><p class="label">a gift from Knowy</p>' +
       '<h1>It\'s with a steward. Here is who to talk to.</h1>' +
-      '<p class="hint"><b>' + esc(p.title) + '</b> goes up after a quick chat. Its address will be <b>' + esc(location.host + at(p)) + '</b>, yours to pass around once it is up. While you wait: Knowy is the Outer Sunset\'s knowledge commons, kept by neighbors. It read your idea and pulled this from the neighborhood notes. A start, not the whole picture.</p>';
+      '<p class="hint"><b>' + esc(p.title) + '</b> goes up after a quick chat. Its address will be <b>' + esc(location.host + at(p)) + '</b>, yours to pass around once it is up.' +
+      (p.key ? ' <a href="/mine/' + esc(p.key) + '">Your private page</a> is where you will see who is in. Keep that link to yourself.' : '') + ' While you wait: Knowy is the Outer Sunset\'s knowledge commons, kept by neighbors. It read your idea and pulled this from the neighborhood notes. A start, not the whole picture.</p>';
     function show(text) {
       var b = parseBrief(text);
       var body = giftList('Talk to first', 'People who know this ground. A conversation before you build.', b.talk, 5) +
@@ -300,6 +301,7 @@
           return '<div class="q"><h3>' + esc(p.title) + '</h3><p>' + esc(p.blurb) + '</p>' +
             (p.iconWish ? '<p class="by">icon request: ' + esc(p.iconWish) + '</p>' : '') +
             (p.photo ? '<p class="by">photo attached</p>' : '') +
+            (p.key ? '<p><a href="/mine/' + esc(p.key) + '">Your private page for this project</a></p>' : '') +
             (p.floatedByMe ? '<p><a href="/gift/' + esc(p.id) + '">Your gift from Knowy: who to talk to and who to send it to</a></p>' : '') +
             (isSteward && p.iconWish ? '<label class="f">Put an icon on their board<select data-icon="' + esc(p.id) + '"><option value="">Choose one</option>' +
               Object.keys(ICONS).map(function (k) { return '<option>' + k + '</option>'; }).join('') + '</select></label>' : '') +
@@ -361,7 +363,8 @@
           : '<div class="tiers"><h2 class="label">Ways in</h2>' + ways.map(function (w) {
             return '<button class="tier" type="button" data-back="' + esc(p.id) + '" data-way="' + esc(w.key) + '"><b>' + esc(w.label) + '</b><span>' + esc(w.hint) + '</span></button>';
           }).join('') + '</div>')) +
-      (p.backers ? '<div class="tiers"><h2 class="label">Who is in (only you' + (p.floatedByMe ? ' and the stewards' : ' stewards and ' + esc(p.by)) + ' see this)</h2>' +
+      (p.key ? '<p class="note">You floated this. <a href="/mine/' + esc(p.key) + '"><b>See who is in</b></a>, with how to reach them.</p>' : '') +
+      (p.backers && !p.key ? '<div class="tiers"><h2 class="label">Who is in (only stewards and ' + esc(p.by) + ' see this)</h2>' +
         (p.backers.length ? '<ul class="mini plain">' + p.backers.map(function (b) {
           return '<li><a><div><b>' + esc(b.name) + ' · ' + esc(b.reach) + '</b><span>' + esc([b.waitlisted ? 'on the waitlist' : '', b.pledge ? '$' + b.pledge + ' pledged' : ''].concat(b.ways || [], b.note ? ['"' + b.note + '"'] : []).filter(Boolean).join(' · ')) + '</span></div></a></li>';
         }).join('') + '</ul>' : '<p class="hint">Nobody yet. Pass it on.</p>') + '</div>' : '') +
@@ -515,7 +518,7 @@
 
   // ---- Events ----
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-back],[data-share],[data-close],[data-print],[data-regift],[data-unback],[data-approve],[data-pass],[data-live]');
+    var t = e.target.closest('[data-back],[data-share],[data-close],[data-print],[data-regift],[data-copy-emails],[data-export],[data-unback],[data-approve],[data-pass],[data-live]');
     if (!t) return;
     function act(action) { t.disabled = true; call('steward_set', { p_id: t.dataset[action], action: action }).then(reload, function (err) { t.disabled = false; alert(err.message); }); }
     if (t.dataset.back) openBack(t.dataset.back, t.dataset.way);
@@ -523,6 +526,16 @@
     else if ('close' in t.dataset) { dlg.close(); }
     else if ('print' in t.dataset) { window.print(); }
     else if ('regift' in t.dataset) { render(); }
+    else if ('copyEmails' in t.dataset && minePage) {
+      var txt = emailsOf(minePage, false).join(', '), old = t.textContent;
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { t.textContent = 'Copied'; setTimeout(function () { t.textContent = old; }, 1800); }, function () { prompt('Copy these', txt); });
+    }
+    else if ('export' in t.dataset && minePage) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + listCsv(minePage)], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'send-it-' + (minePage.slug || minePage.id) + '-whos-in.csv';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    }
     else if (t.dataset.unback) {
       var id = t.dataset.unback, mine = state.backed[id];
       t.disabled = true;
@@ -654,6 +667,65 @@
     state.session = null; commit(); reload();
   });
 
+  // ---- The floater's private page: who is in, how to reach them, and how to treat that list ----
+  // Opened with the private key, from this device or from the link in their email.
+  function cell(v) { v = String(v == null ? '' : v); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }
+  function listCsv(p) {
+    return [['Name', 'Email or phone', 'Email', 'Pledged ($)', 'Also offered', 'Note', 'Waitlist', 'Joined']].concat(p.backers.map(function (b) {
+      return [b.name, b.reach, b.email || '', b.pledge || '', (b.ways || []).join('; '), b.note || '', b.waitlisted ? 'yes' : '', String(b.at || '').slice(0, 10)];
+    })).map(function (r) { return r.map(cell).join(','); }).join('\r\n');
+  }
+  function emailsOf(p, waiting) {
+    var seen = {};
+    return p.backers.filter(function (b) { return !!b.waitlisted === !!waiting && b.email && !seen[b.email] && (seen[b.email] = true); }).map(function (b) { return b.email; });
+  }
+  var minePage = null;
+  function mineView(key) {
+    if (!/^[0-9a-f-]{36}$/i.test(key)) { app.innerHTML = '<div class="page"><h1>That link is not right.</h1><p>Check the link in your email, or <a href="/contact">say hi</a> and a steward will help.</p></div>'; return; }
+    if (state.keys.indexOf(key) < 0) { state.keys.push(key); commit(); }
+    var p = own.filter(function (x) { return x.key === key; })[0];
+    if (!p) {
+      app.innerHTML = '<p class="detail" role="status">Opening your list…</p>';
+      load().then(function () {
+        if (location.pathname !== '/mine/' + key) return;
+        if (own.some(function (x) { return x.key === key; })) return mineView(key);
+        state.keys = state.keys.filter(function (k) { return k !== key; }); commit();
+        app.innerHTML = '<div class="page"><h1>Nothing opens with that link.</h1><p>The project may have come down. <a href="/contact">Say hi</a> and a steward will help.</p></div>';
+      });
+      return;
+    }
+    minePage = p;
+    var inList = p.backers.filter(function (b) { return !b.waitlisted; }), waiting = p.backers.filter(function (b) { return b.waitlisted; });
+    var mails = emailsOf(p, false);
+    function rows(list) {
+      return '<ul class="mini plain people">' + list.map(function (b) {
+        var extra = [b.pledge ? '$' + b.pledge + ' pledged' : ''].concat(b.ways || [], b.note ? ['"' + b.note + '"'] : []).filter(Boolean).join(' · ');
+        return '<li><a><div><b>' + esc(b.name) + '</b><span>' + esc(b.reach) + (b.email && b.email !== String(b.reach).toLowerCase() ? ' · ' + esc(b.email) : '') + (extra ? '<br>' + esc(extra) : '') + '</span></div></a></li>';
+      }).join('') + '</ul>';
+    }
+    app.innerHTML = '<a class="back-link" href="' + esc(p.pending ? '/' : at(p)) + '">&larr; ' + esc(p.title) + '</a>' +
+      '<div class="page mine"><h1>Who\'s in</h1>' +
+      '<p><b>' + inList.length + '</b> ' + (inList.length === 1 ? 'neighbor is' : 'neighbors are') + ' in' + (waiting.length ? ', and ' + waiting.length + ' on the waitlist' : '') +
+      (p.pending ? '. It is not on the board yet.' : '.') + '</p>' +
+      '<div class="care"><h2>This list is a trust</h2><ul>' +
+      '<li>These neighbors said yes to <b>this project</b>. Use the list to make it happen, and for nothing else.</li>' +
+      '<li>Don\'t add anyone to a newsletter or another list. If you start something new, float it and let them choose again.</li>' +
+      '<li>Writing to everyone at once? Put the addresses in BCC so neighbors don\'t see each other\'s.</li>' +
+      '<li>Don\'t pass the list on, and don\'t post it anywhere.</li>' +
+      '<li>If someone asks to come off, take them off. When the project is done, delete your copy.</li>' +
+      '</ul></div>' +
+      (p.backers.length ? '<div class="row">' +
+        (mails.length ? '<a class="btn btn-go" href="mailto:?bcc=' + encodeURIComponent(mails.join(',')) + '&subject=' + encodeURIComponent(p.title) + '">Email everyone (BCC)</a>' +
+          '<button class="btn" type="button" data-copy-emails>Copy emails</button>' : '') +
+        '<button class="btn" type="button" data-export>Download the list</button></div>' +
+        (mails.length < inList.length ? '<p class="hint">' + (inList.length - mails.length) + ' gave a phone number and no email. They are in the list below and in the download.</p>' : '') +
+        '<h2 class="label">In</h2>' + (inList.length ? rows(inList) : '<p class="hint">Nobody yet.</p>') +
+        (waiting.length ? '<h2 class="label">Waitlist, longest wait first</h2>' + rows(waiting) : '')
+        : '<p class="hint">Nobody yet. ' + (p.pending ? 'It goes up after a steward reaches out.' : 'Pass it on.') + '</p>') +
+      '<p class="quiet">This page is private to you. Anyone with its link can see this list, so keep the link to yourself. It also came to you by email if you gave one.</p></div>';
+    document.title = 'Who\'s in · ' + p.title;
+  }
+
   // In Josh's words.
   function about() {
     app.innerHTML = '<div class="page"><h1>About</h1>' +
@@ -737,7 +809,7 @@
 
   function view() {
     var p = location.pathname;
-    return p === '/' || p === '/index.html' ? 'home' : p === '/float' ? 'float' : p.indexOf('/gift/') === 0 ? 'gift' : p === '/unsubscribe' ? 'unsubscribe' : p === '/about' ? 'about' : p === '/contact' ? 'contact' : p === '/privacy' ? 'legal' : 'project';
+    return p === '/' || p === '/index.html' ? 'home' : p === '/float' ? 'float' : p.indexOf('/gift/') === 0 ? 'gift' : p.indexOf('/mine/') === 0 ? 'mine' : p === '/unsubscribe' ? 'unsubscribe' : p === '/about' ? 'about' : p === '/contact' ? 'contact' : p === '/privacy' ? 'legal' : 'project';
   }
   function render() {
     var v = view(), p = location.pathname;
@@ -751,6 +823,7 @@
     if (v === 'project') project(decodeURIComponent(p.slice(1)));
     else if (v === 'float') floatForm();
     else if (v === 'gift') gift(decodeURIComponent(p.slice(6)));
+    else if (v === 'mine') mineView(decodeURIComponent(p.slice(6)));
     else if (v === 'unsubscribe') unsubscribeView();
     else if (v === 'about') about();
     else if (v === 'contact') contact();
@@ -760,7 +833,7 @@
     var here = location.pathname, v = view();
     render(); window.scrollTo(0, 0); app.focus({ preventScroll: true });
     // Counts move while you are away: pick up the latest whenever you come back to the board or a project.
-    if (v === 'home' || v === 'project') load().then(function () { if (location.pathname === here && !dlg.open) render(); });
+    if (v === 'home' || v === 'project' || v === 'mine') load().then(function () { if (location.pathname === here && !dlg.open) render(); });
   }
   window.addEventListener('popstate', function () { if (dlg.open) dlg.close(); route(); });
   // Links inside the site change the page without a reload.

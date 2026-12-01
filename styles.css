@@ -367,3 +367,21 @@ h1.name { max-width: none; }
 
 /* Anything marked hidden stays hidden, whatever its layout */
 [hidden] { display: none !important; }
+
+/* The floater's private page */
+.care { background: var(--paper); border-radius: var(--r) var(--r) var(--r) 8px; padding: 18px 20px; display: grid; gap: 10px; }
+.care h2 { font: 400 22px/1.15 var(--title); }
+.care ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.care li { font-size: 16px; line-height: 1.45; }
+.people a { grid-template-columns: 1fr; cursor: default; }
+.people span { font-size: 15px; overflow-wrap: anywhere; }
+.mine .row .btn { flex: 1 1 auto; }
+
+/* Touch screens have no hover: don't leave a tapped button looking stuck */
+@media (hover: none) {
+  .btn:hover, .card:hover .scene, .card:has(.name a:hover) .scene, .card:hover .badge, .menu-btn:hover, .mark:hover .mark-word { transform: none; box-shadow: none; }
+  .btn:hover { background: transparent; color: var(--ink); }
+  .btn-ink:hover { background: var(--ink); color: var(--paper); }
+  .btn-go:hover { background: var(--poppy); border-color: var(--poppy); color: #fff; }
+  .tier:hover { padding-left: 2px; }
+}

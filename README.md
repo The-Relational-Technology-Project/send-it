@@ -41,7 +41,7 @@ Design choices borrowed from the [Relational Tech commons](https://studio.relati
 In production. The board lives in a small Supabase project; the site is static files on Vercel plus one serverless function for the public feed.
 
 - **Neighbors** float projects, count themselves in, and take their name off again. No accounts: the browser keeps a private token for each.
-- **Whoever floats a project** sees who is in and how to reach them, on their own project page, from the device they floated it on.
+- **Whoever floats a project** gets a private page (`/mine/…`) showing who is in and how to reach them, with buttons to email everyone in BCC, copy the emails, or download the list, and plain guidance on how to treat it. The link is saved on their device and emailed to them when the project goes up.
 - **Stewards** sign in with a code sent to their email (they must be in the `stewards` table). They approve projects after a quick chat, mark sent ones live, and set icons.
 - **How a project counts is the floater's call.** All or nothing (it needs a number by a date), or "I'd do it with anyone who signs up". Either can have a cap, and a waitlist past the cap. When someone takes their name off a full project, the neighbor who has waited longest gets the spot.
 - **No money moves.** Pledges, tickets and subscriptions are between a neighbor and whoever floated the project.

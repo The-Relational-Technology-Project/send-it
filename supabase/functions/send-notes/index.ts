@@ -1,6 +1,7 @@
 // Works through the outbox: the notes SEND IT! owes neighbors.
 //   sent: a project reached its number. Everyone who is in (and gave an email) hears it is going,
 //         and sees what else is building. Whoever floated it gets the list of who is in.
+//   approved: a steward put a project up. The floater hears, with their private link to who is in.
 //   contact: a message from the contact page, mailed to the steward (CONTACT_TO).
 // Sends through Resend. Until RESEND_API_KEY and NOTES_FROM are set as secrets, it does nothing
 // and leaves the outbox alone. A note more than three days late is dropped, not sent stale.
@@ -17,6 +18,14 @@ const bare = (url: string) => url.replace("https://", "");
 const wrap = (body: string) =>
   `<div style="font-family:Georgia,serif;font-size:17px;line-height:1.5;color:#1b2b3c;max-width:520px">${body}` +
   `<p style="font-size:14px;color:#55647a;margin-top:28px">SEND IT! The Sunset neighborhood kickstarter. <a href="${SITE}" style="color:#55647a">${bare(SITE)}</a></p></div>`;
+
+// How a floater should treat the names and contacts of the neighbors who backed them.
+const care =
+  `<p style="margin-top:22px"><b>That list is a trust.</b></p><ul style="padding-left:20px">` +
+  `<li>These neighbors said yes to this project. Use the list to make it happen, and for nothing else.</li>` +
+  `<li>Don't add anyone to a newsletter or another list.</li>` +
+  `<li>Writing to everyone at once? Use BCC, so neighbors don't see each other's addresses.</li>` +
+  `<li>Don't pass it on. When the project is done, delete your copy.</li></ul>`;
 
 async function send(to: string, subject: string, html: string, replyTo?: string): Promise<boolean> {
   const r = await fetch("https://api.resend.com/emails", {
@@ -59,10 +68,25 @@ async function sentNote(projectId: string): Promise<string> {
     const html = wrap(
       `<p>${esc(p.by_name)}, it's going.</p>` +
       `<p><b>${esc(p.title)}</b> has ${all.length} of ${p.goal} ${esc(p.unit)}. Here is everyone who is in. They are expecting to hear from you.</p>` +
-      `<ul style="padding-left:20px">${rows}</ul><p>Keep this list between you and them.</p>`);
+      `<ul style="padding-left:20px">${rows}</ul>${care}` +
+      `<p>The list stays up to date on your private page, where you can also download it: <a href="${SITE}/mine/${p.manage_token}" style="color:#b7360f">${bare(SITE)}/mine/…</a></p>`);
     if (await send(p.email, `SEND IT! ${p.title} reached its number`, html)) ok++;
   }
   return `${ok} of ${tried} sent`;
+}
+
+async function approvedNote(projectId: string): Promise<string> {
+  const { data: p } = await db.from("projects").select("*").eq("id", projectId).single();
+  if (!p) return "project gone";
+  if (!p.email) return "floater gave no email";
+  const link = `${SITE}/${p.slug}`;
+  const html = wrap(
+    `<p>${esc(p.by_name)}, it's up.</p>` +
+    `<p><b>${esc(p.title)}</b> is on the board. This is the link to pass around:</p>` +
+    `<p><a href="${link}" style="color:#b7360f;font-size:20px">${bare(link)}</a></p>` +
+    `<p>And this one is only for you. It shows who is in and how to reach them, and lets you download the list:</p>` +
+    `<p><a href="${SITE}/mine/${p.manage_token}" style="color:#b7360f">Your private page</a></p>${care}`);
+  return (await send(p.email, `It's up: ${p.title}`, html)) ? "sent" : "failed";
 }
 
 async function contactNote(m: Record<string, string>): Promise<string> {
@@ -84,7 +108,7 @@ Deno.serve(async () => {
     // Claim it first, so two runs never send the same note twice.
     const { data: mine } = await db.from("outbox").update({ done_at: now(), result: "sending" }).eq("id", row.id).is("done_at", null).select();
     if (!mine?.length) continue;
-    const result = row.kind === "sent" ? await sentNote(row.project_id) : row.kind === "contact" ? await contactNote(row.payload ?? {}) : "unknown kind";
+    const result = row.kind === "sent" ? await sentNote(row.project_id) : row.kind === "approved" ? await approvedNote(row.project_id) : row.kind === "contact" ? await contactNote(row.payload ?? {}) : "unknown kind";
     await db.from("outbox").update({ result }).eq("id", row.id);
     out.push(`${row.kind} ${row.project_id}: ${result}`);
   }

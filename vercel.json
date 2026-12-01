@@ -3,6 +3,9 @@
     "api/page.js": { "includeFiles": "index.html" },
     "api/og.js": { "includeFiles": "fonts/**" }
   },
+  "headers": [
+    { "source": "/mine/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }, { "key": "Referrer-Policy", "value": "no-referrer" }, { "key": "Cache-Control", "value": "no-store" }] }
+  ],
   "rewrites": [
     { "source": "/dreams", "destination": "/api/feed?r=dreams" },
     { "source": "/plans", "destination": "/api/feed?r=plans" },
@@ -15,6 +18,7 @@
     { "source": "/contact", "destination": "/index.html" },
     { "source": "/privacy", "destination": "/index.html" },
     { "source": "/gift/:id", "destination": "/index.html" },
+    { "source": "/mine/:key", "destination": "/index.html" },
     { "source": "/:slug", "destination": "/api/page?slug=:slug" }
   ]
 }
