@@ -790,16 +790,30 @@
 
   // In Josh's words.
   function about() {
-    app.innerHTML = '<div class="page"><h1>About</h1>' +
-      '<p>SEND IT! is the Sunset neighborhood kickstarter, for the Sunset in SF and nearby neighborhoods.</p>' +
-      '<p>A neighbor shares a defined project. Think: surfing lessons. A bread subscription with home delivery. A free ocean safety course on the dunes for local parents. Hiring a neighborhood doctor through creative means.</p>' +
-      '<p>They also set the threshold to do it: 100 people who would come to the concert, 100 future bread subscribers, 20 interested parents. When enough neighbors are in, it goes. SEND IT! in surfing terms.</p>' +
+    function ex(color, quote, kind, text) {
+      return '<li class="c-' + color + '"><p class="say">' + quote + '</p><p class="label">' + kind + '</p><p>' + text + '</p></li>';
+    }
+    function link(host) { return '<a href="https://' + host + '" rel="noopener" data-keep>' + host + '</a>'; }
+    app.innerHTML = '<div class="page about"><h1>The Sunset already sends it</h1>' +
+      '<p class="big">SEND IT! is the Sunset neighborhood kickstarter. It builds on something neighbors here are already doing: somebody says "I\'ll do this if enough of you are in," and enough of us are.</p>' +
+      '<ul class="inspo">' +
+      ex('kelp', '"I\'ll build it if it\'s helpful!"', 'Relational tech built by us, for us',
+        link('outersunset.today') + ' <span>shows what\'s happening around the neighborhood today.</span> ' + link('communitysupplies.org') + ' <span>is neighbors lending each other ladders, drills and camping gear.</span>') +
+      ex('sun', '"If people join, we\'ll keep going!"', 'Local clubs',
+        '<span>Sunset Social Club</span> (' + link('sunsetsocialclub.org') + ') <span>is a free club for anyone who lives in the Sunset, with gatherings hosted by neighbors. The local run club keeps showing up too.</span>') +
+      ex('poppy', '"If block hosts sign up, we\'ll do this epic thing!"', 'The Sunset Wave',
+        '<span>Gatherings on blocks all over the Sunset on one day, hosted by the neighbors who raised a hand.</span> ' + link('thesunsetwave.org')) +
+      '</ul>' +
+      '<h2>Now it\'s your turn</h2>' +
+      '<p>SEND IT! is a way to invite even more people into this. A neighbor shares a project. Think: surfing lessons. A bread subscription with home delivery. A free ocean safety course on the dunes for local parents. A book club for the classics.</p>' +
+      '<p>They set the threshold to do it: 12 neighbors who would sign up, 100 future bread subscribers, 20 interested parents. Or they say they\'d do it with anyone who signs up. When enough neighbors are in, it goes. SEND IT! in surfing terms.</p>' +
       '<p>The magic is it\'s local and it\'s flexible. It\'s not only about $. Backing can be showing up, buying a ticket, chipping in, or lending a hand. And any one project\'s outreach introduces neighbors to lots of other cool projects being planned.</p>' +
       '<p>Anything approved by a steward qualifies. No money moves on the site. Only the neighbor who floated a project and the stewards see who\'s in.</p>' +
       '<p>Josh keeps the board. It\'s open source, and connected to <a href="https://knowy.org" rel="noopener">Knowy</a>, our local knowledge commons, so projects here become part of the neighborhood\'s shared dreams. <a href="https://github.com/The-Relational-Technology-Project/send-it" rel="noopener">Remix it</a> for your neighborhood.</p>' +
-      '<div class="row"><a class="btn btn-go" href="/float">Float a project</a><a class="btn" href="/contact">Say hi</a></div></div>';
+      '<div class="row"><a class="btn btn-go" href="/float">Float a project</a><a class="btn" href="/">See what\'s building</a><a class="btn" href="/contact">Say hi</a></div></div>';
     document.title = 'About · SEND IT!';
   }
+
   // Borrowed from Outer Sunset Today and Community Supplies, and checked against what a kickstarter needs to say.
   function legal() {
     function list(items) { return '<ul>' + items.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>'; }
